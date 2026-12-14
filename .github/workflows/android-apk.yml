@@ -50,6 +50,7 @@ jobs:
           unzip -q /tmp/ApexSim.zip -d project
           test -f project/project.godot
           test -f project/export_presets.cfg
+          cp patches/race_car.gd project/scripts/race_car.gd
 
       - name: Configure Godot Android SDK paths
         run: |
