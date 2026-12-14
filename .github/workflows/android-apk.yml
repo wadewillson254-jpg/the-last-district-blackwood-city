@@ -51,6 +51,7 @@ jobs:
           test -f project/project.godot
           test -f project/export_presets.cfg
           cp patches/race_car.gd project/scripts/race_car.gd
+          sed -i '/^\\[rendering\\]/a textures/vram_compression/import_etc2_astc=true' project/project.godot
 
       - name: Configure Godot Android SDK paths
         run: |
@@ -67,9 +68,13 @@ jobs:
         run: godot --headless --editor --path project --quit
 
       - name: Export debug APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: ${{ env.HOME }}/.android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p project/build
-          godot --headless --path project --export-debug "Android" project/build/ApexSim-debug.apk
+          godot --headless --verbose --path project --export-debug "Android" project/build/ApexSim-debug.apk
           test -s project/build/ApexSim-debug.apk
 
       - name: Upload APK
