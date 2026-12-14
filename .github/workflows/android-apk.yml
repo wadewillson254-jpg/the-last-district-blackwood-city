@@ -79,7 +79,7 @@ jobs:
           display = lines.index("[display]")
           if not any(line.startswith("window/handheld/orientation=") for line in lines):
               lines.insert(display + 1, "window/handheld/orientation=1")
-          p.write_text("\\n".join(lines) + "\\n")
+          p.write_text("\n".join(lines) + "\n")
           PY
           grep -nE 'run/main_scene|window/handheld/orientation' project/project.godot
           python - <<'PY'
