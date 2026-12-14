@@ -50,6 +50,14 @@ jobs:
           unzip -q /tmp/ApexSim.zip -d project
           test -f project/project.godot
           test -f project/export_presets.cfg
+          echo "=== PROJECT FILES ==="
+          find project -maxdepth 3 -type f | sort
+          echo "=== MAIN SCENE ==="
+          sed -n '1,240p' project/scenes/Main.tscn
+          echo "=== MAIN SCRIPT ==="
+          sed -n '1,260p' project/scripts/main.gd
+          echo "=== HUD SCRIPT ==="
+          sed -n '1,240p' project/scripts/hud.gd
           cp patches/race_car.gd project/scripts/race_car.gd
           python - <<'PY'
           from pathlib import Path
