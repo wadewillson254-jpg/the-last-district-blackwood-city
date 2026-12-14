@@ -57,7 +57,7 @@ jobs:
           lines = p.read_text().splitlines()
           index = lines.index("[rendering]")
           lines.insert(index + 1, "textures/vram_compression/import_etc2_astc=true")
-          p.write_text("\\n".join(lines) + "\\n")
+          p.write_text("\n".join(lines) + "\n")
           PY
           grep -n 'import_etc2_astc' project/project.godot
           test $(grep -c 'import_etc2_astc=true' project/project.godot) -eq 1
