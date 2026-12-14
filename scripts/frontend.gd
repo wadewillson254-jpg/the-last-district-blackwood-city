@@ -288,6 +288,9 @@ func _show_notice(heading: String, message: String) -> void:
 
 func show_home() -> void:
     screen = "home"
+    race_active = false
+    if car is RigidBody3D:
+        (car as RigidBody3D).freeze = true
     home_panel.visible = true
     garage_panel.visible = false
     race_controls.visible = false
@@ -296,6 +299,9 @@ func show_home() -> void:
 
 func show_garage() -> void:
     screen = "garage"
+    race_active = false
+    if car is RigidBody3D:
+        (car as RigidBody3D).freeze = true
     home_panel.visible = false
     garage_panel.visible = true
     race_controls.visible = false
