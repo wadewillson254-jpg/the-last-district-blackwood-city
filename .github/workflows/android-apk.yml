@@ -59,6 +59,29 @@ jobs:
           echo "=== HUD SCRIPT ==="
           sed -n '1,240p' project/scripts/hud.gd
           cp patches/race_car.gd project/scripts/race_car.gd
+          cp scripts/frontend.gd project/scripts/frontend.gd
+          cp scenes/Frontend.tscn project/scenes/Frontend.tscn
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("project/project.godot")
+          lines = p.read_text().splitlines()
+          # Make the new home screen the Android entry point.
+          app = lines.index("[application]")
+          main_line = 'run/main_scene="res://scenes/Frontend.tscn"'
+          found = False
+          for i, line in enumerate(lines):
+              if line.startswith("run/main_scene="):
+                  lines[i] = main_line
+                  found = True
+          if not found:
+              lines.insert(app + 1, main_line)
+          # Force landscape on phones so the race HUD uses the full display.
+          display = lines.index("[display]")
+          if not any(line.startswith("window/handheld/orientation=") for line in lines):
+              lines.insert(display + 1, "window/handheld/orientation=1")
+          p.write_text("\\n".join(lines) + "\\n")
+          PY
+          grep -nE 'run/main_scene|window/handheld/orientation' project/project.godot
           python - <<'PY'
           from pathlib import Path
           p = Path("project/project.godot")
