@@ -1,0 +1,402 @@
+extends Node3D
+# ApexSim front end: home, garage preview and clean race HUD.
+
+var world: Node
+var car: Node3D
+var camera: Camera3D
+var ui: CanvasLayer
+var root_ui: Control
+var screen := "home"
+var selected_part := "FULL CAR"
+var paint_index := 0
+var upgrade := {"power": 8200.0, "grip": 1.45, "brakes": 12500.0, "boost": 0.0}
+var paints := [Color("#d71920"), Color("#1267c5"), Color("#e6e8ec"), Color("#111820"), Color("#f1b51c"), Color("#16845b")]
+var paint_names := ["RACING RED", "OCEAN BLUE", "PEARL WHITE", "MIDNIGHT BLACK", "VOLT YELLOW", "RACING GREEN"]
+var title_label: Label
+var detail_label: Label
+var speed_label: Label
+var race_controls: Control
+var home_panel: Control
+var garage_panel: Control
+var hud_layer: CanvasLayer
+var original_camera_process := true
+
+func _ready() -> void:
+    world = preload("res://scenes/Main.tscn").instantiate()
+    add_child(world)
+    await get_tree().process_frame
+    car = _find_car(world)
+    camera = _find_camera(world)
+    _hide_original_hud()
+    _build_ui()
+    show_home()
+
+func _find_car(node: Node) -> Node3D:
+    if node is RigidBody3D:
+        return node as Node3D
+    for child in node.get_children():
+        var found := _find_car(child)
+        if found != null:
+            return found
+    return null
+
+func _find_camera(node: Node) -> Camera3D:
+    if node is Camera3D:
+        return node as Camera3D
+    for child in node.get_children():
+        var found := _find_camera(child)
+        if found != null:
+            return found
+    return null
+
+func _hide_original_hud() -> void:
+    for child in world.get_children():
+        _hide_canvas_layers(child)
+
+func _hide_canvas_layers(node: Node) -> void:
+    if node is CanvasLayer:
+        node.visible = false
+        if hud_layer == null:
+            hud_layer = node
+    for child in node.get_children():
+        _hide_canvas_layers(child)
+
+func _build_ui() -> void:
+    ui = CanvasLayer.new()
+    ui.layer = 20
+    add_child(ui)
+    root_ui = Control.new()
+    root_ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root_ui.mouse_filter = Control.MOUSE_FILTER_PASS
+    ui.add_child(root_ui)
+    _make_home_panel()
+    _make_garage_panel()
+    _make_race_controls()
+
+func _panel(parent: Control, name: String, color := Color(0.025, 0.045, 0.075, 0.96)) -> PanelContainer:
+    var p := PanelContainer.new()
+    p.name = name
+    var style := StyleBoxFlat.new()
+    style.bg_color = color
+    style.border_color = Color(0.22, 0.68, 0.95, 0.8)
+    style.set_border_width_all(1)
+    style.set_corner_radius_all(12)
+    style.content_margin_left = 18
+    style.content_margin_right = 18
+    style.content_margin_top = 14
+    style.content_margin_bottom = 14
+    p.add_theme_stylebox_override("panel", style)
+    parent.add_child(p)
+    return p
+
+func _label(text: String, size: int, color := Color.WHITE) -> Label:
+    var l := Label.new()
+    l.text = text
+    l.add_theme_font_size_override("font_size", size)
+    l.add_theme_color_override("font_color", color)
+    return l
+
+func _button(text: String, min_size := Vector2(220, 64)) -> Button:
+    var b := Button.new()
+    b.text = text
+    b.custom_minimum_size = min_size
+    b.add_theme_font_size_override("font_size", 20)
+    b.add_theme_color_override("font_color", Color.WHITE)
+    var normal := StyleBoxFlat.new()
+    normal.bg_color = Color("#12334b")
+    normal.border_color = Color("#39a9e8")
+    normal.set_border_width_all(1)
+    normal.set_corner_radius_all(10)
+    normal.content_margin_left = 14
+    normal.content_margin_right = 14
+    var hover := normal.duplicate()
+    hover.bg_color = Color("#1b5275")
+    b.add_theme_stylebox_override("normal", normal)
+    b.add_theme_stylebox_override("hover", hover)
+    b.add_theme_stylebox_override("pressed", hover)
+    return b
+
+func _make_home_panel() -> void:
+    home_panel = Control.new()
+    home_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root_ui.add_child(home_panel)
+    var bg := ColorRect.new()
+    bg.color = Color(0.015, 0.025, 0.045, 0.92)
+    bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    home_panel.add_child(bg)
+    var center := VBoxContainer.new()
+    center.set_anchors_preset(Control.PRESET_CENTER)
+    center.position = Vector2(-230, -250)
+    center.custom_minimum_size = Vector2(460, 500)
+    center.add_theme_constant_override("separation", 14)
+    home_panel.add_child(center)
+    var logo := _label("APEXSIM", 48, Color("#f5fbff"))
+    logo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    center.add_child(logo)
+    var sub := _label("MOTORSPORT  •  DRIVE YOUR LINE", 15, Color("#63c8ff"))
+    sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    center.add_child(sub)
+    center.add_child(_label(" ", 8))
+    var career := _button("CAREER MODE", Vector2(460, 68))
+    career.pressed.connect(func(): _show_notice("CAREER MODE", "Career progression is being added. Quick Race is ready for the current prototype."))
+    center.add_child(career)
+    var quick := _button("QUICK RACE", Vector2(460, 68))
+    quick.pressed.connect(show_race)
+    center.add_child(quick)
+    var garage := _button("GARAGE  •  CUSTOMIZE CAR", Vector2(460, 68))
+    garage.pressed.connect(show_garage)
+    center.add_child(garage)
+    var cars := _button("MY CARS", Vector2(460, 60))
+    cars.pressed.connect(show_garage)
+    center.add_child(cars)
+    var settings := _button("SETTINGS", Vector2(460, 60))
+    settings.pressed.connect(func(): _show_notice("SETTINGS", "Graphics and audio settings are planned for the next development pass."))
+    center.add_child(settings)
+
+func _make_garage_panel() -> void:
+    garage_panel = Control.new()
+    garage_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root_ui.add_child(garage_panel)
+    var shade := ColorRect.new()
+    shade.color = Color(0.015, 0.025, 0.045, 0.76)
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    garage_panel.add_child(shade)
+    var header := HBoxContainer.new()
+    header.set_anchors_preset(Control.PRESET_TOP_WIDE)
+    header.offset_left = 24
+    header.offset_top = 18
+    header.offset_right = -24
+    header.offset_bottom = 88
+    garage_panel.add_child(header)
+    var back := _button("← HOME", Vector2(150, 58))
+    back.pressed.connect(show_home)
+    header.add_child(back)
+    var title := _label("YOUR GARAGE", 32, Color("#ffffff"))
+    title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    header.add_child(title)
+    var right_spacer := Control.new()
+    right_spacer.custom_minimum_size = Vector2(150, 1)
+    header.add_child(right_spacer)
+
+    var left := VBoxContainer.new()
+    left.position = Vector2(24, 125)
+    left.custom_minimum_size = Vector2(245, 520)
+    left.add_theme_constant_override("separation", 10)
+    garage_panel.add_child(left)
+    left.add_child(_label("UPGRADE CATEGORY", 18, Color("#6ed0ff")))
+    for part in ["FULL CAR", "WHEELS", "RIMS", "ENGINE", "EXHAUST", "BOOST", "PAINT"]:
+        var b := _button(part, Vector2(245, 56))
+        b.pressed.connect(func(): focus_part(part))
+        left.add_child(b)
+
+    var right := _panel(garage_panel, "UpgradeInfo", Color(0.02, 0.05, 0.08, 0.93))
+    right.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+    right.anchor_left = 1.0
+    right.anchor_right = 1.0
+    right.offset_left = -330
+    right.offset_right = -22
+    right.offset_top = 132
+    right.offset_bottom = -34
+    right.custom_minimum_size = Vector2(300, 1)
+    var info := VBoxContainer.new()
+    info.add_theme_constant_override("separation", 12)
+    right.add_child(info)
+    title_label = _label("FULL CAR", 26, Color("#6ed0ff"))
+    info.add_child(title_label)
+    detail_label = _label("Select a part to inspect and upgrade it.", 16)
+    detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    info.add_child(detail_label)
+    info.add_child(_label("UPGRADE LEVEL", 14, Color("#9bb3c7")))
+    var power := _button("INSTALL PERFORMANCE UPGRADE", Vector2(270, 58))
+    power.pressed.connect(_upgrade_selected)
+    info.add_child(power)
+    var paint := _button("NEXT PAINT COLOUR", Vector2(270, 58))
+    paint.pressed.connect(_next_paint)
+    info.add_child(paint)
+    var drive := _button("DRIVE THIS CAR", Vector2(270, 68))
+    drive.pressed.connect(show_race)
+    info.add_child(drive)
+
+func _make_race_controls() -> void:
+    race_controls = Control.new()
+    race_controls.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root_ui.add_child(race_controls)
+    speed_label = _label("0 km/h     GEAR 1", 24, Color.WHITE)
+    speed_label.position = Vector2(24, 18)
+    race_controls.add_child(speed_label)
+    var steering := HBoxContainer.new()
+    steering.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+    steering.offset_left = 24
+    steering.offset_top = -118
+    steering.offset_right = 238
+    steering.offset_bottom = -22
+    steering.add_theme_constant_override("separation", 14)
+    race_controls.add_child(steering)
+    _add_hold_button(steering, "◀", "steer_left", Vector2(100, 96))
+    _add_hold_button(steering, "▶", "steer_right", Vector2(100, 96))
+    var pedals := VBoxContainer.new()
+    pedals.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+    pedals.offset_left = -244
+    pedals.offset_top = -228
+    pedals.offset_right = -22
+    pedals.offset_bottom = -22
+    pedals.add_theme_constant_override("separation", 12)
+    race_controls.add_child(pedals)
+    _add_hold_button(pedals, "HANDBRAKE", "handbrake", Vector2(220, 64))
+    var gears := HBoxContainer.new()
+    gears.add_theme_constant_override("separation", 10)
+    pedals.add_child(gears)
+    _add_hold_button(gears, "GEAR −", "gear_down", Vector2(105, 64), true)
+    _add_hold_button(gears, "GEAR +", "gear_up", Vector2(105, 64), true)
+    var bottom := HBoxContainer.new()
+    bottom.add_theme_constant_override("separation", 10)
+    pedals.add_child(bottom)
+    _add_hold_button(bottom, "BRAKE", "brake", Vector2(105, 86))
+    _add_hold_button(bottom, "GAS", "throttle", Vector2(105, 86))
+    var exit := _button("PAUSE / MENU", Vector2(170, 56))
+    exit.position = Vector2(24, 70)
+    exit.pressed.connect(show_home)
+    race_controls.add_child(exit)
+
+func _add_hold_button(parent: Control, caption: String, action: String, size: Vector2, tap := false) -> void:
+    var b := _button(caption, size)
+    b.add_theme_font_size_override("font_size", 17)
+    if tap:
+        b.pressed.connect(func():
+            Input.action_press(action)
+            Input.action_release(action)
+        )
+    else:
+        b.button_down.connect(func(): Input.action_press(action))
+        b.button_up.connect(func(): Input.action_release(action))
+        b.mouse_exited.connect(func():
+            if Input.is_action_pressed(action):
+                Input.action_release(action)
+        )
+    parent.add_child(b)
+
+func _show_notice(heading: String, message: String) -> void:
+    title_label = _label(heading, 24)
+    detail_label = _label(message, 16)
+    detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+func show_home() -> void:
+    screen = "home"
+    home_panel.visible = true
+    garage_panel.visible = false
+    race_controls.visible = false
+    _show_world_hud(false)
+    _restore_camera()
+
+func show_garage() -> void:
+    screen = "garage"
+    home_panel.visible = false
+    garage_panel.visible = true
+    race_controls.visible = false
+    _show_world_hud(false)
+    focus_part("FULL CAR")
+
+func show_race() -> void:
+    screen = "race"
+    home_panel.visible = false
+    garage_panel.visible = false
+    race_controls.visible = true
+    _show_world_hud(false)
+    _restore_camera()
+
+func _show_world_hud(show: bool) -> void:
+    if hud_layer != null:
+        hud_layer.visible = show
+
+func _restore_camera() -> void:
+    if camera == null or car == null:
+        return
+    camera.set_process(true)
+    camera.set_physics_process(true)
+
+func focus_part(part: String) -> void:
+    selected_part = part
+    title_label.text = part
+    var descriptions := {
+        "FULL CAR": "360° overview of your current car. Choose a part to inspect it up close.",
+        "WHEELS": "Inspect the tyre and wheel assembly. Better tyres improve grip and cornering.",
+        "RIMS": "Inspect the rims. Choose a new rim style in the next customization pass.",
+        "ENGINE": "Engine upgrades increase acceleration and power delivery.",
+        "EXHAUST": "Exhaust upgrades change the rear appearance and are planned for the next pass.",
+        "BOOST": "Boost upgrades add extra acceleration potential and are planned for the next pass.",
+        "PAINT": "Choose a body colour while viewing the complete car."
+    }
+    detail_label.text = descriptions.get(part, "Select an upgrade.")
+    _move_camera_to_part(part)
+
+func _move_camera_to_part(part: String) -> void:
+    if camera == null or car == null:
+        return
+    camera.set_process(false)
+    camera.set_physics_process(false)
+    var target := car.global_position + Vector3(0, 1.0, 0)
+    var local_camera := Vector3(4.8, 2.4, 5.8)
+    match part:
+        "WHEELS", "RIMS":
+            target = car.to_global(Vector3(-0.82, -0.12, 1.42))
+            local_camera = Vector3(2.0, 0.9, 2.1)
+        "ENGINE":
+            target = car.to_global(Vector3(0, 0.55, -0.75))
+            local_camera = Vector3(1.8, 1.1, -2.6)
+        "EXHAUST":
+            target = car.to_global(Vector3(0, 0.0, 1.6))
+            local_camera = Vector3(1.8, 0.8, 2.5)
+        "BOOST":
+            target = car.to_global(Vector3(0, 0.45, 0.0))
+            local_camera = Vector3(2.5, 1.1, 2.8)
+        "PAINT":
+            target = car.global_position + Vector3(0, 0.8, 0)
+            local_camera = Vector3(4.8, 2.4, 5.8)
+        _:
+            target = car.global_position + Vector3(0, 0.65, 0)
+            local_camera = Vector3(5.8, 2.6, 6.5)
+    var destination := car.to_global(local_camera)
+    var tween := create_tween()
+    tween.set_parallel(true)
+    tween.tween_property(camera, "global_position", destination, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+    tween.tween_callback(func(): camera.look_at(target, Vector3.UP)).set_delay(0.52)
+
+func _upgrade_selected() -> void:
+    match selected_part:
+        "WHEELS", "RIMS":
+            upgrade["grip"] = minf(float(upgrade.grip) + 0.08, 2.0)
+        "ENGINE":
+            upgrade["power"] = minf(float(upgrade.power) + 900.0, 15000.0)
+        "BOOST":
+            upgrade["boost"] = minf(float(upgrade.boost) + 1.0, 5.0)
+        _:
+            upgrade["brakes"] = minf(float(upgrade.brakes) + 500.0, 18000.0)
+    if car != null and car.has_method("apply_vehicle_settings"):
+        car.apply_vehicle_settings({"id":"apex_custom", "power":upgrade.power, "grip":upgrade.grip, "brakes":upgrade.brakes})
+    detail_label.text = "UPGRADE INSTALLED\nPower: %d N\nGrip: %.2f\nBrakes: %d N" % [int(upgrade.power), upgrade.grip, int(upgrade.brakes)]
+
+func _next_paint() -> void:
+    paint_index = (paint_index + 1) % paints.size()
+    if car == null:
+        return
+    _paint_car(car, paints[paint_index])
+    detail_label.text = "BODY PAINT: " + paint_names[paint_index]
+
+func _paint_car(node: Node, color: Color) -> void:
+    if node is MeshInstance3D:
+        var mesh_node := node as MeshInstance3D
+        var material := StandardMaterial3D.new()
+        material.albedo_color = color
+        material.metallic = 0.62
+        material.roughness = 0.28
+        mesh_node.material_override = material
+    for child in node.get_children():
+        _paint_car(child, color)
+
+func _process(_delta: float) -> void:
+    if screen == "race" and car != null and speed_label != null:
+        var speed := 0.0
+        if "speed_kmh" in car:
+            speed = float(car.get("speed_kmh"))
+        speed_label.text = "%03d km/h     GEAR %d" % [int(speed), int(car.get("current_gear")) if "current_gear" in car else 1]
