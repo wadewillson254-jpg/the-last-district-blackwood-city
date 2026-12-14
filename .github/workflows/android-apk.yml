@@ -83,7 +83,7 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p project/build
-          godot --headless --verbose --path project --export-debug "Android" project/build/ApexSim-debug.apk
+          godot --headless --verbose --path project --export-debug "Android" build/ApexSim-debug.apk
           test -s project/build/ApexSim-debug.apk
 
       - name: Upload APK
