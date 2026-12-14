@@ -51,7 +51,14 @@ jobs:
           test -f project/project.godot
           test -f project/export_presets.cfg
           cp patches/race_car.gd project/scripts/race_car.gd
-          sed -i '/^\\[rendering\\]/a textures/vram_compression/import_etc2_astc=true' project/project.godot
+          python - <<'PY'
+          from pathlib import Path
+          p = Path("project/project.godot")
+          text = p.read_text()
+          text = text.replace("[rendering]\\n", "[rendering]\\ntextures/vram_compression/import_etc2_astc=true\\n", 1)
+          p.write_text(text)
+          PY
+          grep -n 'import_etc2_astc' project/project.godot
 
       - name: Configure Godot Android SDK paths
         run: |
