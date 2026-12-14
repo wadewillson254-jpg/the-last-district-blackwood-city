@@ -54,11 +54,13 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           p = Path("project/project.godot")
-          text = p.read_text()
-          text = text.replace("[rendering]\\n", "[rendering]\\ntextures/vram_compression/import_etc2_astc=true\\n", 1)
-          p.write_text(text)
+          lines = p.read_text().splitlines()
+          index = lines.index("[rendering]")
+          lines.insert(index + 1, "textures/vram_compression/import_etc2_astc=true")
+          p.write_text("\\n".join(lines) + "\\n")
           PY
           grep -n 'import_etc2_astc' project/project.godot
+          test $(grep -c 'import_etc2_astc=true' project/project.godot) -eq 1
 
       - name: Configure Godot Android SDK paths
         run: |
