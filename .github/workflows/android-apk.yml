@@ -41,7 +41,7 @@ jobs:
 
       - name: Rebuild project archive from repository chunks
         run: |
-          cat ApexSim_stage4_part*.b64 | base64 --decode | gzip --decompress > /tmp/ApexSim.zip
+          base64 --decode ApexSim_stage4.b64 | gzip --decompress > /tmp/ApexSim.zip
           mkdir -p project
           unzip -q /tmp/ApexSim.zip -d project
           test -f project/project.godot
