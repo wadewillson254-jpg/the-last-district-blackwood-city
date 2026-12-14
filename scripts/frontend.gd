@@ -277,9 +277,14 @@ func _add_hold_button(parent: Control, caption: String, action: String, size: Ve
     parent.add_child(b)
 
 func _show_notice(heading: String, message: String) -> void:
-    title_label = _label(heading, 24)
-    detail_label = _label(message, 16)
-    detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    var dialog := AcceptDialog.new()
+    dialog.title = heading
+    dialog.dialog_text = message
+    dialog.ok_button_text = "GOT IT"
+    root_ui.add_child(dialog)
+    dialog.confirmed.connect(dialog.queue_free)
+    dialog.canceled.connect(dialog.queue_free)
+    dialog.popup_centered(Vector2i(520, 220))
 
 func show_home() -> void:
     screen = "home"
@@ -386,11 +391,13 @@ func _next_paint() -> void:
 func _paint_car(node: Node, color: Color) -> void:
     if node is MeshInstance3D:
         var mesh_node := node as MeshInstance3D
-        var material := StandardMaterial3D.new()
-        material.albedo_color = color
-        material.metallic = 0.62
-        material.roughness = 0.28
-        mesh_node.material_override = material
+        var mesh_name := mesh_node.name.to_lower()
+        if not (mesh_name.contains("wheel") or mesh_name.contains("tyre") or mesh_name.contains("tire") or mesh_name.contains("rim")):
+            var material := StandardMaterial3D.new()
+            material.albedo_color = color
+            material.metallic = 0.62
+            material.roughness = 0.28
+            mesh_node.material_override = material
     for child in node.get_children():
         _paint_car(child, color)
 
