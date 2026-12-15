@@ -807,21 +807,45 @@ func _build_detailed_rival_car(rival: Node3D, paint: StandardMaterial3D, style: 
     tail.emission = Color("#9b0710")
     tail.emission_energy_multiplier = 0.8
 
-    var body := BoxMesh.new()
-    body.size = Vector3(1.92, 0.48, 3.85)
-    _car_piece(rival, "Sculpted_Body", body, paint, Vector3(0, 0.63, 0))
-    var hood := BoxMesh.new()
-    hood.size = Vector3(1.72, 0.18, 1.12)
-    _car_piece(rival, "Long_Hood", hood, paint, Vector3(0, 0.91, -1.22))
-    var deck := BoxMesh.new()
-    deck.size = Vector3(1.72, 0.2, 0.72)
-    _car_piece(rival, "Rear_Deck", deck, paint, Vector3(0, 0.91, 1.48))
-    var cabin := BoxMesh.new()
-    cabin.size = Vector3(1.42, 0.62, 1.72)
-    _car_piece(rival, "Dark_Glass_Cabin", cabin, glass, Vector3(0, 1.15, -0.02))
-    var roof := BoxMesh.new()
-    roof.size = Vector3(1.12, 0.12, 0.9)
-    _car_piece(rival, "Roof", roof, paint, Vector3(0, 1.49, 0))
+    var body := _make_rounded_loft([
+        Vector4(0.70, 0.62, 0.22, -1.98),
+        Vector4(0.90, 0.63, 0.29, -1.70),
+        Vector4(0.97, 0.65, 0.31, -1.18),
+        Vector4(0.94, 0.66, 0.31, -0.52),
+        Vector4(0.94, 0.66, 0.31, 0.68),
+        Vector4(0.96, 0.65, 0.30, 1.36),
+        Vector4(0.86, 0.63, 0.26, 1.78),
+        Vector4(0.67, 0.61, 0.19, 1.98)
+    ], 24)
+    _car_piece(rival, "Sculpted_Continuous_Body", body, paint, Vector3.ZERO)
+    var hood := _make_rounded_loft([
+        Vector4(0.62, 0.87, 0.045, -1.82),
+        Vector4(0.79, 0.89, 0.055, -1.45),
+        Vector4(0.78, 0.90, 0.055, -1.02),
+        Vector4(0.70, 0.89, 0.045, -0.72)
+    ], 20)
+    _car_piece(rival, "Curved_Bonnet", hood, paint, Vector3.ZERO)
+    var deck := _make_rounded_loft([
+        Vector4(0.65, 0.87, 0.045, 1.12),
+        Vector4(0.79, 0.89, 0.055, 1.48),
+        Vector4(0.69, 0.87, 0.045, 1.82)
+    ], 20)
+    _car_piece(rival, "Rounded_Rear_Deck", deck, paint, Vector3.ZERO)
+    var cabin := _make_rounded_loft([
+        Vector4(0.58, 1.12, 0.08, -0.94),
+        Vector4(0.68, 1.22, 0.28, -0.62),
+        Vector4(0.70, 1.28, 0.36, -0.22),
+        Vector4(0.69, 1.28, 0.36, 0.38),
+        Vector4(0.58, 1.16, 0.20, 0.82)
+    ], 20)
+    _car_piece(rival, "Curved_Glass_Cabin", cabin, glass, Vector3.ZERO)
+    var roof := _make_rounded_loft([
+        Vector4(0.52, 1.48, 0.045, -0.42),
+        Vector4(0.58, 1.50, 0.055, -0.12),
+        Vector4(0.56, 1.50, 0.055, 0.22),
+        Vector4(0.49, 1.46, 0.04, 0.45)
+    ], 20)
+    _car_piece(rival, "Curved_Roof", roof, paint, Vector3.ZERO)
     var splitter := BoxMesh.new()
     splitter.size = Vector3(1.98, 0.1, 0.34)
     _car_piece(rival, "Front_Splitter", splitter, dark, Vector3(0, 0.39, -1.91))
