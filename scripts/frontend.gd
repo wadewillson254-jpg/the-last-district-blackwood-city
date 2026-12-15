@@ -1355,6 +1355,50 @@ func _build_detailed_rival_car(rival: Node3D, paint: StandardMaterial3D, style: 
             _car_piece(rival, "Rear_Diffuser_Vertical_Fin", diffuser_fin, dark, Vector3(-0.62 + fin * 0.31, 0.31, 1.98))
 
     _add_precision_details(rival)
+    _add_signature_lighting(rival)
+
+func _add_signature_lighting(parent: Node3D) -> void:
+    var led_white := StandardMaterial3D.new()
+    led_white.albedo_color = Color("#e9f5ff")
+    led_white.emission_enabled = true
+    led_white.emission = Color("#b9e2ff")
+    led_white.emission_energy_multiplier = 2.1
+    var led_red := StandardMaterial3D.new()
+    led_red.albedo_color = Color("#ff2638")
+    led_red.emission_enabled = true
+    led_red.emission = Color("#ff071c")
+    led_red.emission_energy_multiplier = 2.4
+    var amber := StandardMaterial3D.new()
+    amber.albedo_color = Color("#ffad35")
+    amber.emission_enabled = true
+    amber.emission = Color("#ff8a16")
+    amber.emission_energy_multiplier = 1.4
+    var dark := StandardMaterial3D.new()
+    dark.albedo_color = Color("#10151a")
+    dark.metallic = 0.42
+    # Layered front light signatures and separate amber indicator strips.
+    for side in [-1.0, 1.0]:
+        var main_lamp := BoxMesh.new()
+        main_lamp.size = Vector3(0.34, 0.045, 0.035)
+        _car_piece(parent, "Front_LED_Signature", main_lamp, led_white, Vector3(side * 0.63, 0.79, -1.975), Vector3(0, 0, side * deg_to_rad(-7)))
+        var lower_lamp := BoxMesh.new()
+        lower_lamp.size = Vector3(0.23, 0.025, 0.025)
+        _car_piece(parent, "Lower_DRL_Strip", lower_lamp, led_white, Vector3(side * 0.72, 0.53, -1.982))
+        var indicator := BoxMesh.new()
+        indicator.size = Vector3(0.12, 0.035, 0.025)
+        _car_piece(parent, "Amber_Front_Indicator", indicator, amber, Vector3(side * 0.86, 0.72, -1.91))
+        var rear_outer := BoxMesh.new()
+        rear_outer.size = Vector3(0.47, 0.12, 0.045)
+        _car_piece(parent, "Rear_Lamp_Housing", rear_outer, dark, Vector3(side * 0.62, 0.77, 1.96))
+        var rear_led := BoxMesh.new()
+        rear_led.size = Vector3(0.43, 0.055, 0.052)
+        _car_piece(parent, "Rear_LED_Light_Bar", rear_led, led_red, Vector3(side * 0.62, 0.78, 1.985))
+        var rear_indicator := BoxMesh.new()
+        rear_indicator.size = Vector3(0.13, 0.035, 0.03)
+        _car_piece(parent, "Amber_Rear_Indicator", rear_indicator, amber, Vector3(side * 0.88, 0.77, 1.965))
+    var center_bar := BoxMesh.new()
+    center_bar.size = Vector3(0.72, 0.035, 0.035)
+    _car_piece(parent, "Continuous_Centre_Brake_Light", center_bar, led_red, Vector3(0, 0.78, 1.985))
 
 func _race_position() -> int:
     var place := 1
