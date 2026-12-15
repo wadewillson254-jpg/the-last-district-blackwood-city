@@ -1055,6 +1055,72 @@ func _install_detailed_player_car() -> void:
         _car_piece(model, "Sport_Seat", seat, dark, Vector3(side * 0.34, 0.98, 0.28))
 
     _add_precision_details(model)
+    _add_player_cockpit_and_trim(model, dark, glass, chrome)
+
+func _add_player_cockpit_and_trim(parent: Node3D, dark: StandardMaterial3D, glass: StandardMaterial3D, chrome: StandardMaterial3D) -> void:
+    var rubber := StandardMaterial3D.new()
+    rubber.albedo_color = Color("#090b0e")
+    rubber.roughness = 0.88
+    var carbon := StandardMaterial3D.new()
+    carbon.albedo_color = Color("#202a33")
+    carbon.metallic = 0.42
+    carbon.roughness = 0.48
+    var screen := StandardMaterial3D.new()
+    screen.albedo_color = Color("#43bfff")
+    screen.emission_enabled = true
+    screen.emission = Color("#167fc4")
+    screen.emission_energy_multiplier = 0.9
+    var belt := StandardMaterial3D.new()
+    belt.albedo_color = Color("#b51f2b")
+    # Windscreen framing and paired wiper blades.
+    for side in [-1.0, 1.0]:
+        var a_pillar := BoxMesh.new()
+        a_pillar.size = Vector3(0.065, 0.48, 0.075)
+        _car_piece(parent, "Reinforced_A_Pillar", a_pillar, carbon, Vector3(side * 0.62, 1.25, -0.88), Vector3(deg_to_rad(-22), 0, side * deg_to_rad(-8)))
+        var c_pillar := BoxMesh.new()
+        c_pillar.size = Vector3(0.07, 0.43, 0.075)
+        _car_piece(parent, "Rear_C_Pillar", c_pillar, carbon, Vector3(side * 0.58, 1.24, 0.77), Vector3(deg_to_rad(22), 0, side * deg_to_rad(8)))
+        var wiper := BoxMesh.new()
+        wiper.size = Vector3(0.56, 0.018, 0.025)
+        _car_piece(parent, "Windscreen_Wiper", wiper, rubber, Vector3(side * 0.27, 1.015, -1.02), Vector3(0, 0, side * deg_to_rad(9)))
+        var belt_mesh := BoxMesh.new()
+        belt_mesh.size = Vector3(0.035, 0.37, 0.025)
+        _car_piece(parent, "Racing_Seat_Harness", belt_mesh, belt, Vector3(side * 0.31, 1.13, 0.28), Vector3(0, 0, side * deg_to_rad(17)))
+        var door_trim := BoxMesh.new()
+        door_trim.size = Vector3(0.035, 0.06, 0.88)
+        _car_piece(parent, "Interior_Door_Trim", door_trim, carbon, Vector3(side * 0.61, 0.98, 0.13))
+        var mirror_mount := BoxMesh.new()
+        mirror_mount.size = Vector3(0.24, 0.045, 0.06)
+        _car_piece(parent, "Mirror_Mount", mirror_mount, carbon, Vector3(side * 0.85, 1.12, -0.69), Vector3(0, 0, side * deg_to_rad(12)))
+    # Racing seat headrests and raised side bolsters.
+    for side in [-1.0, 1.0]:
+        var headrest := SphereMesh.new()
+        headrest.radius = 0.16
+        headrest.height = 0.22
+        _car_piece(parent, "Bucket_Seat_Headrest", headrest, rubber, Vector3(side * 0.34, 1.28, 0.48))
+    # Centre display, selector, handbrake and metallic pedal faces.
+    var display := BoxMesh.new()
+    display.size = Vector3(0.34, 0.19, 0.025)
+    _car_piece(parent, "Infotainment_Display", display, screen, Vector3(0, 1.13, -0.10), Vector3(deg_to_rad(-12), 0, 0))
+    var selector := BoxMesh.new()
+    selector.size = Vector3(0.07, 0.17, 0.08)
+    _car_piece(parent, "Gear_Selector", selector, chrome, Vector3(0.13, 1.12, 0.35))
+    var handbrake := BoxMesh.new()
+    handbrake.size = Vector3(0.045, 0.14, 0.19)
+    _car_piece(parent, "Handbrake_Lever", handbrake, carbon, Vector3(-0.16, 1.1, 0.35), Vector3(deg_to_rad(-18), 0, 0))
+    for pedal_index in range(3):
+        var pedal := BoxMesh.new()
+        pedal.size = Vector3(0.075, 0.11, 0.025)
+        _car_piece(parent, "Metal_Pedal", pedal, chrome, Vector3(-0.18 + float(pedal_index) * 0.16, 0.91, -0.48), Vector3(deg_to_rad(-12), 0, 0))
+    # Rear-view mirror and subtle roof antenna.
+    var mirror := BoxMesh.new()
+    mirror.size = Vector3(0.24, 0.055, 0.045)
+    _car_piece(parent, "Interior_Rear_View_Mirror", mirror, dark, Vector3(0, 1.43, -0.73))
+    var antenna := CylinderMesh.new()
+    antenna.top_radius = 0.012
+    antenna.bottom_radius = 0.025
+    antenna.height = 0.16
+    _car_piece(parent, "Roof_Antenna", antenna, carbon, Vector3(0, 1.58, 0.68), Vector3(deg_to_rad(-12), 0, 0))
 
 
 func _add_precision_details(parent: Node3D) -> void:
