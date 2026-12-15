@@ -47,12 +47,106 @@ func _ready() -> void:
     add_child(world)
     await get_tree().process_frame
     car = _find_car(world)
+    if car == null:
+        car = _create_fallback_player_car()
     if car != null:
         _install_detailed_player_car()
-    camera = _find_camera(world)
     _hide_original_hud()
+    _ensure_render_camera()
+    _ensure_world_lighting()
     _build_ui()
     show_home()
+
+
+func _create_fallback_player_car() -> RigidBody3D:
+    var body := RigidBody3D.new()
+    body.name = "ApexSim_Fallback_Player_Car"
+    body.position = Vector3(0, 1.0, 0)
+    body.mass = 1250.0
+    body.set_meta("apexsim_fallback", true)
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = Vector3(1.8, 0.8, 4.0)
+    collision.shape = shape
+    body.add_child(collision)
+    var shell := MeshInstance3D.new()
+    shell.name = "Fallback_Car_Shell"
+    var shell_mesh := SphereMesh.new()
+    shell_mesh.radius = 1.0
+    shell_mesh.height = 0.72
+    shell.mesh = shell_mesh
+    shell.scale = Vector3(0.95, 0.42, 2.0)
+    var shell_mat := StandardMaterial3D.new()
+    shell_mat.albedo_color = Color("#d51d2a")
+    shell_mat.metallic = 0.65
+    shell_mat.roughness = 0.25
+    shell.material_override = shell_mat
+    body.add_child(shell)
+    var cabin := MeshInstance3D.new()
+    cabin.name = "Fallback_Cabin"
+    var cabin_mesh := SphereMesh.new()
+    cabin_mesh.radius = 1.0
+    cabin_mesh.height = 0.8
+    cabin.mesh = cabin_mesh
+    cabin.scale = Vector3(0.62, 0.34, 0.82)
+    cabin.position = Vector3(0, 0.47, -0.12)
+    var glass_mat := StandardMaterial3D.new()
+    glass_mat.albedo_color = Color("#183449")
+    glass_mat.metallic = 0.55
+    glass_mat.roughness = 0.16
+    cabin.material_override = glass_mat
+    body.add_child(cabin)
+    for x in [-0.88, 0.88]:
+        for z in [-1.28, 1.28]:
+            var wheel := MeshInstance3D.new()
+            wheel.name = "Fallback_Wheel"
+            var wheel_mesh := CylinderMesh.new()
+            wheel_mesh.top_radius = 0.39
+            wheel_mesh.bottom_radius = 0.39
+            wheel_mesh.height = 0.28
+            wheel.mesh = wheel_mesh
+            wheel.rotation.z = PI * 0.5
+            wheel.position = Vector3(x, -0.22, z)
+            var tyre := StandardMaterial3D.new()
+            tyre.albedo_color = Color("#111316")
+            wheel.material_override = tyre
+            body.add_child(wheel)
+    world.add_child(body)
+    return body
+
+
+func _ensure_render_camera() -> void:
+    var old_camera := _find_camera(world)
+    if old_camera != null:
+        old_camera.current = false
+        old_camera.set_process(false)
+        old_camera.set_physics_process(false)
+    camera = Camera3D.new()
+    camera.name = "ApexSim_Active_Camera"
+    camera.current = true
+    camera.fov = 68.0
+    world.add_child(camera)
+    var focus := car.global_position if car != null else Vector3.ZERO
+    camera.global_position = focus + Vector3(0, 17, 27)
+    camera.look_at(focus, Vector3.UP)
+
+
+func _ensure_world_lighting() -> void:
+    var light := DirectionalLight3D.new()
+    light.name = "ApexSim_Sun"
+    light.rotation_degrees = Vector3(-48, -28, 0)
+    light.light_energy = 1.35
+    world.add_child(light)
+    var environment := WorldEnvironment.new()
+    environment.name = "ApexSim_Environment"
+    var env := Environment.new()
+    env.background_mode = Environment.BG_COLOR
+    env.background_color = Color("#8295a8")
+    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+    env.ambient_light_color = Color("#aabed0")
+    env.ambient_light_energy = 0.8
+    environment.environment = env
+    world.add_child(environment)
 
 func _find_car(node: Node) -> Node3D:
     if node is RigidBody3D:
@@ -145,7 +239,7 @@ func _make_home_panel() -> void:
     home_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     root_ui.add_child(home_panel)
     var bg := ColorRect.new()
-    bg.color = Color(0.015, 0.025, 0.045, 0.92)
+    bg.color = Color(0.015, 0.025, 0.045, 0.48)
     bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     home_panel.add_child(bg)
     var center := VBoxContainer.new()
@@ -963,8 +1057,12 @@ func _show_world_hud(show: bool) -> void:
 func _restore_camera() -> void:
     if camera == null or car == null:
         return
-    camera.set_process(true)
-    camera.set_physics_process(true)
+    camera.current = true
+    camera.set_process(false)
+    camera.set_physics_process(false)
+    if car != null:
+        camera.global_position = car.global_position + Vector3(0, 17, 27)
+        camera.look_at(car.global_position, Vector3.UP)
 
 func focus_part(part: String) -> void:
     selected_part = part
@@ -1126,7 +1224,7 @@ func choices_lane_for_index(index: int) -> float:
     return [-4.6, 0.0, 4.6][index % 3]
 
 func _process(delta: float) -> void:
-    if screen != "race" or race_finished or car == null:
+    if screen != "race" or race_finished:
         return
     if not race_started:
         race_countdown -= delta
@@ -1137,6 +1235,8 @@ func _process(delta: float) -> void:
             countdown_label.text = ""
             if car is RigidBody3D:
                 (car as RigidBody3D).freeze = false
+        return
+    if car == null:
         return
     race_time += delta
     var speed := float(car.get("speed_kmh")) if "speed_kmh" in car else 0.0
