@@ -322,11 +322,20 @@ func _make_garage_panel() -> void:
     right_spacer.custom_minimum_size = Vector2(150, 1)
     header.add_child(right_spacer)
 
+    var left_scroll := ScrollContainer.new()
+    left_scroll.position = Vector2(24, 112)
+    left_scroll.size = Vector2(245, 0)
+    left_scroll.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+    left_scroll.offset_left = 24
+    left_scroll.offset_top = 112
+    left_scroll.offset_right = 269
+    left_scroll.offset_bottom = -18
+    left_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+    garage_panel.add_child(left_scroll)
     var left := VBoxContainer.new()
-    left.position = Vector2(24, 125)
-    left.custom_minimum_size = Vector2(245, 520)
-    left.add_theme_constant_override("separation", 10)
-    garage_panel.add_child(left)
+    left.custom_minimum_size = Vector2(245, 1)
+    left.add_theme_constant_override("separation", 8)
+    left_scroll.add_child(left)
     left.add_child(_label("UPGRADE CATEGORY", 18, Color("#6ed0ff")))
     for part in ["FULL CAR", "WHEELS", "RIMS", "ENGINE", "EXHAUST", "BOOST", "PAINT"]:
         var b := _button(part, Vector2(245, 56))
