@@ -517,7 +517,19 @@ func _spawn_race_opponents() -> void:
         var angle := -PI * 0.5 + (d / track_length) * TAU
         var tangent := Vector3(-track_radius_x * sin(angle), 0, track_radius_z * cos(angle)).normalized()
         rival.global_transform = Transform3D(Basis.looking_at(tangent, Vector3.UP), _track_point(d, (float(i) - 1.5) * 2.7) + Vector3(0, 0.62, 0))
-        race_opponents.append({"node": rival, "speed": 43.0 + float(i) * 3.4, "distance": d, "lane": (float(i) - 1.5) * 2.7})
+        var base_speed := 42.0 + float(i) * 3.2
+        var start_lane := (float(i) - 1.5) * 2.7
+        race_opponents.append({
+            "node": rival,
+            "speed": base_speed,
+            "base_speed": base_speed,
+            "distance": d,
+            "lane": start_lane,
+            "target_lane": start_lane,
+            "skill": 0.72 + float(i) * 0.065,
+            "decision_timer": 0.5 + float(i) * 0.35,
+            "braking": false
+        })
 
 func _race_position() -> int:
     var place := 1
@@ -673,6 +685,84 @@ func _paint_car(node: Node, color: Color) -> void:
     for child in node.get_children():
         _paint_car(child, color)
 
+
+func _track_curvature(distance: float) -> float:
+    var angle := -PI * 0.5 + (distance / track_length) * TAU
+    var a2 := track_radius_x * track_radius_x
+    var b2 := track_radius_z * track_radius_z
+    var denominator := pow(a2 * sin(angle) * sin(angle) + b2 * cos(angle) * cos(angle), 1.5)
+    return (track_radius_x * track_radius_z) / maxf(denominator, 0.001)
+
+func _player_lane_offset() -> float:
+    if car == null:
+        return 0.0
+    var center := _track_point(race_distance)
+    var angle := -PI * 0.5 + (race_distance / track_length) * TAU
+    var tangent := Vector3(-track_radius_x * sin(angle), 0.0, track_radius_z * cos(angle)).normalized()
+    var lateral := Vector3(-tangent.z, 0.0, tangent.x)
+    return clampf((car.global_position - center).dot(lateral), -5.5, 5.5)
+
+func _pick_ai_lane(rival_index: int, rival: Dictionary) -> float:
+    var choices := [-4.6, 0.0, 4.6]
+    var best_lane := float(rival.lane)
+    var best_score := -INF
+    var gap_to_player := absf(float(rival.distance) - race_distance)
+    var player_lane := _player_lane_offset()
+    for candidate in choices:
+        var score := randf_range(-0.35, 0.35)
+        if gap_to_player < 38.0:
+            score += absf(candidate - player_lane) * 0.85
+            if absf(candidate - player_lane) < 2.1:
+                score -= 8.0
+        for other_index in range(race_opponents.size()):
+            if other_index == rival_index:
+                continue
+            var other: Dictionary = race_opponents[other_index]
+            if absf(float(other.distance) - float(rival.distance)) < 13.0:
+                score += minf(absf(candidate - float(other.lane)), 5.0) * 0.7
+                if absf(candidate - float(other.lane)) < 1.9:
+                    score -= 7.0
+        if score > best_score:
+            best_score = score
+            best_lane = candidate
+    return best_lane
+
+func _update_rival_ai(delta: float) -> void:
+    for i in range(race_opponents.size()):
+        var rival: Dictionary = race_opponents[i]
+        var distance := float(rival.distance)
+        var curve := _track_curvature(distance)
+        var base_speed := float(rival.base_speed)
+        var skill := float(rival.skill)
+        # AI eases off in tighter corners, then accelerates on exit.
+        var corner_factor := clampf(1.0 - curve * (4.8 - skill * 1.2), 0.68, 0.96)
+        var target_speed := base_speed * corner_factor
+        var gap := distance - race_distance
+        var near_player := absf(gap) < 34.0
+        if near_player:
+            rival.decision_timer = float(rival.decision_timer) - delta
+            if float(rival.decision_timer) <= 0.0:
+                rival.target_lane = _pick_ai_lane(i, rival)
+                rival.decision_timer = 1.0 + (1.0 - skill) * 1.4
+            # Defend when ahead; seek a clear passing lane when behind.
+            if gap > 0.0 and gap < 18.0:
+                target_speed *= 0.96
+            elif gap < 0.0 and gap > -24.0:
+                target_speed *= 1.035
+        else:
+            rival.decision_timer = maxf(0.0, float(rival.decision_timer) - delta)
+            if float(rival.decision_timer) <= 0.0:
+                rival.target_lane = choices_lane_for_index(i)
+                rival.decision_timer = 2.5
+        rival.speed = move_toward(float(rival.speed), target_speed, (5.0 + skill * 3.0) * delta)
+        rival.lane = move_toward(float(rival.lane), float(rival.target_lane), (1.4 + skill * 0.8) * delta)
+        rival.braking = curve > 0.026
+        rival.distance = distance + float(rival.speed) * delta
+        race_opponents[i] = rival
+
+func choices_lane_for_index(index: int) -> float:
+    return [-4.6, 0.0, 4.6][index % 3]
+
 func _process(delta: float) -> void:
     if screen != "race" or race_finished or car == null:
         return
@@ -689,8 +779,8 @@ func _process(delta: float) -> void:
     race_time += delta
     var speed := float(car.get("speed_kmh")) if "speed_kmh" in car else 0.0
     race_distance += maxf(0.0, speed / 3.6) * delta
+    _update_rival_ai(delta)
     for rival in race_opponents:
-        rival.distance = float(rival.distance) + float(rival.speed) * delta
         var rival_node := rival.node as Node3D
         if is_instance_valid(rival_node):
             var rival_distance := float(rival.distance)
