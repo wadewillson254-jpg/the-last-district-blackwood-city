@@ -466,6 +466,19 @@ func _add_track_markings(samples: int) -> void:
     track_root.add_child(line)
 
 func _add_track_environment() -> void:
+    # Lightweight trackside scenery, kept deliberately low-poly for mobile.
+    var grass := MeshInstance3D.new()
+    grass.name = "Circuit_Grass"
+    var grass_mesh := PlaneMesh.new()
+    grass_mesh.size = Vector2(260, 190)
+    grass.mesh = grass_mesh
+    var grass_mat := StandardMaterial3D.new()
+    grass_mat.albedo_color = Color("#315b38")
+    grass_mat.roughness = 1.0
+    grass.material_override = grass_mat
+    grass.position = track_center + Vector3(0, track_y - 0.08, 0)
+    track_root.add_child(grass)
+
     for side in [-1.0, 1.0]:
         var stand := MeshInstance3D.new()
         var mesh := BoxMesh.new()
@@ -486,6 +499,60 @@ func _add_track_environment() -> void:
             seats.material_override = seat_mat
             seats.position = stand.position + Vector3(0, -1.2 + float(row) * 1.3, -2.0 + float(row) * 1.3)
             track_root.add_child(seats)
+
+    # Trees placed beyond the safety barriers, not on the racing surface.
+    for i in range(24):
+        var angle := TAU * float(i) / 24.0
+        var center := track_center + Vector3(cos(angle) * 105.0, track_y, sin(angle) * 78.0)
+        var trunk := MeshInstance3D.new()
+        var trunk_mesh := CylinderMesh.new()
+        trunk_mesh.top_radius = 0.22
+        trunk_mesh.bottom_radius = 0.32
+        trunk_mesh.height = 2.2
+        trunk.mesh = trunk_mesh
+        var trunk_mat := StandardMaterial3D.new()
+        trunk_mat.albedo_color = Color("#59402d")
+        trunk.material_override = trunk_mat
+        trunk.position = center + Vector3(0, 1.1, 0)
+        track_root.add_child(trunk)
+        var crown := MeshInstance3D.new()
+        var crown_mesh := SphereMesh.new()
+        crown_mesh.radius = 1.45
+        crown_mesh.height = 2.7
+        crown.mesh = crown_mesh
+        var crown_mat := StandardMaterial3D.new()
+        crown_mat.albedo_color = Color("#245c37") if i % 2 == 0 else Color("#316d40")
+        crown.material_override = crown_mat
+        crown.position = center + Vector3(0, 3.0, 0)
+        track_root.add_child(crown)
+
+    # Six simple floodlight masts frame the circuit.
+    for i in range(6):
+        var angle := TAU * float(i) / 6.0
+        var pos := track_center + Vector3(cos(angle) * 112.0, track_y, sin(angle) * 84.0)
+        var mast := MeshInstance3D.new()
+        var mast_mesh := CylinderMesh.new()
+        mast_mesh.top_radius = 0.10
+        mast_mesh.bottom_radius = 0.16
+        mast_mesh.height = 11.0
+        mast.mesh = mast_mesh
+        var mast_mat := StandardMaterial3D.new()
+        mast_mat.albedo_color = Color("#68737d")
+        mast.material_override = mast_mat
+        mast.position = pos + Vector3(0, 5.5, 0)
+        track_root.add_child(mast)
+        var lamp := MeshInstance3D.new()
+        var lamp_mesh := BoxMesh.new()
+        lamp_mesh.size = Vector3(2.0, 0.35, 0.7)
+        lamp.mesh = lamp_mesh
+        var lamp_mat := StandardMaterial3D.new()
+        lamp_mat.albedo_color = Color("#eaf4ff")
+        lamp_mat.emission_enabled = true
+        lamp_mat.emission = Color("#b9dfff")
+        lamp_mat.emission_energy_multiplier = 1.4
+        lamp.material_override = lamp_mat
+        lamp.position = pos + Vector3(0, 10.8, 0)
+        track_root.add_child(lamp)
 
 func _spawn_race_opponents() -> void:
     for child in world.get_children():
