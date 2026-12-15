@@ -31,6 +31,8 @@ var track_radius_z := 44.0
 var track_width := 16.0
 var track_length := 2.0 * PI * sqrt((72.0 * 72.0 + 44.0 * 44.0) * 0.5)
 var track_root: Node3D
+var free_drive_root: Node3D
+var free_drive_time := 0.0
 var race_countdown := 3.0
 var race_started := false
 var race_finished := false
@@ -275,6 +277,9 @@ func _make_home_panel() -> void:
     var quick := _button("QUICK RACE", Vector2(460, 68))
     quick.pressed.connect(show_race)
     center.add_child(quick)
+    var free_drive := _button("FREE DRIVE  •  OPEN WORLD", Vector2(460, 68))
+    free_drive.pressed.connect(_begin_free_drive)
+    center.add_child(free_drive)
     var garage := _button("GARAGE  •  CUSTOMIZE CAR", Vector2(460, 68))
     garage.pressed.connect(show_garage)
     center.add_child(garage)
@@ -1619,6 +1624,194 @@ func show_garage() -> void:
     _show_world_hud(false)
     focus_part("FULL CAR")
 
+
+func _begin_free_drive() -> void:
+    screen = "free_drive"
+    home_panel.visible = false
+    garage_panel.visible = false
+    race_controls.visible = true
+    results_panel.visible = false
+    _show_world_hud(false)
+    if free_drive_root == null or not is_instance_valid(free_drive_root):
+        _build_open_world()
+    free_drive_time = 0.0
+    race_countdown = 3.0
+    race_started = false
+    race_finished = false
+    if car is RigidBody3D:
+        var body := car as RigidBody3D
+        body.freeze = true
+        body.linear_velocity = Vector3.ZERO
+        body.angular_velocity = Vector3.ZERO
+        body.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, track_y + 0.64, 0))
+    countdown_label.text = "3"
+    _restore_camera()
+
+
+func _build_open_world() -> void:
+    free_drive_root = Node3D.new()
+    free_drive_root.name = "ApexSim_Open_World"
+    world.add_child(free_drive_root)
+    var ground_body := StaticBody3D.new()
+    var ground_collision := CollisionShape3D.new()
+    var ground_shape := BoxShape3D.new()
+    ground_shape.size = Vector3(420, 1.0, 420)
+    ground_collision.shape = ground_shape
+    ground_collision.position.y = -0.5
+    ground_body.add_child(ground_collision)
+    free_drive_root.add_child(ground_body)
+    var ground := MeshInstance3D.new()
+    var ground_mesh := PlaneMesh.new()
+    ground_mesh.size = Vector2(420, 420)
+    ground.mesh = ground_mesh
+    var grass := StandardMaterial3D.new()
+    grass.albedo_color = Color("#456747")
+    grass.roughness = 1.0
+    ground.material_override = grass
+    ground.position.y = -0.02
+    free_drive_root.add_child(ground)
+
+    var asphalt := StandardMaterial3D.new()
+    asphalt.albedo_color = Color("#34383d")
+    asphalt.roughness = 0.94
+    var pavement_mat := StandardMaterial3D.new()
+    pavement_mat.albedo_color = Color("#9da3a4")
+    var marking := StandardMaterial3D.new()
+    marking.albedo_color = Color("#eee8d4")
+    var streets := [-90.0, -45.0, 0.0, 45.0, 90.0]
+    for axis in ["x", "z"]:
+        for offset in streets:
+            var road := StaticBody3D.new()
+            var visual := MeshInstance3D.new()
+            var mesh := BoxMesh.new()
+            mesh.size = Vector3(420, 0.12, 13) if axis == "x" else Vector3(13, 0.12, 420)
+            visual.mesh = mesh
+            visual.material_override = asphalt
+            visual.position = Vector3(0, 0.02, offset) if axis == "x" else Vector3(offset, 0.02, 0)
+            road.add_child(visual)
+            var collision := CollisionShape3D.new()
+            var shape := BoxShape3D.new()
+            shape.size = mesh.size
+            collision.shape = shape
+            collision.position = visual.position
+            road.add_child(collision)
+            free_drive_root.add_child(road)
+            for side in [-1.0, 1.0]:
+                var sidewalk := MeshInstance3D.new()
+                var walk_mesh := BoxMesh.new()
+                walk_mesh.size = Vector3(420, 0.2, 1.8) if axis == "x" else Vector3(1.8, 0.2, 420)
+                sidewalk.mesh = walk_mesh
+                sidewalk.material_override = pavement_mat
+                sidewalk.position = Vector3(0, 0.12, offset + side * 7.4) if axis == "x" else Vector3(offset + side * 7.4, 0.12, 0)
+                free_drive_root.add_child(sidewalk)
+            for d in range(0, 20):
+                var dash := MeshInstance3D.new()
+                var dash_mesh := BoxMesh.new()
+                dash_mesh.size = Vector3(4.2, 0.025, 0.15) if axis == "x" else Vector3(0.15, 0.025, 4.2)
+                dash.mesh = dash_mesh
+                dash.material_override = marking
+                var along := -190.0 + float(d) * 20.0
+                dash.position = Vector3(along, 0.095, offset) if axis == "x" else Vector3(offset, 0.095, along)
+                free_drive_root.add_child(dash)
+
+    # Neighbourhood blocks with varied building heights and window strips.
+    var wall_colors := [Color("#c5b69d"), Color("#9aa8ae"), Color("#b59a83"), Color("#d0c9b8")]
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color("#45677a")
+    glass.metallic = 0.25
+    glass.roughness = 0.2
+    for bx in range(-2, 3):
+        for bz in range(-2, 3):
+            if bx == 0 and bz == 0:
+                continue
+            var center := Vector3(float(bx) * 45.0 + 22.5, 0, float(bz) * 45.0 + 22.5)
+            var w := 15.0 + float((bx * 3 + bz * 5 + 30) % 6) * 1.5
+            var dep := 15.0 + float((bx * 7 + bz * 2 + 30) % 5) * 1.8
+            var h := 5.0 + float((bx * 11 + bz * 7 + 60) % 4) * 2.0
+            var building := MeshInstance3D.new()
+            var bm := BoxMesh.new()
+            bm.size = Vector3(w, h, dep)
+            building.mesh = bm
+            var wall := StandardMaterial3D.new()
+            wall.albedo_color = wall_colors[abs(bx + bz * 2) % wall_colors.size()]
+            wall.roughness = 0.9
+            building.material_override = wall
+            building.position = center + Vector3(0, h * 0.5, 0)
+            free_drive_root.add_child(building)
+            var roof := MeshInstance3D.new()
+            var rm := BoxMesh.new()
+            rm.size = Vector3(w + 0.5, 0.3, dep + 0.5)
+            roof.mesh = rm
+            var roofmat := StandardMaterial3D.new()
+            roofmat.albedo_color = Color("#41484d")
+            roof.material_override = roofmat
+            roof.position = center + Vector3(0, h + 0.15, 0)
+            free_drive_root.add_child(roof)
+            for side in [-1.0, 1.0]:
+                for floor_no in range(1, max(2, int(h / 2.0))):
+                    var windows := MeshInstance3D.new()
+                    var winmesh := BoxMesh.new()
+                    winmesh.size = Vector3(0.08, 0.72, dep * 0.56)
+                    windows.mesh = winmesh
+                    windows.material_override = glass
+                    windows.position = center + Vector3(side * (w * 0.5 + 0.05), float(floor_no) * 1.65, 0)
+                    free_drive_root.add_child(windows)
+
+    # Trees and lamp posts give the roads a recognisable open-world streetscape.
+    for i in range(28):
+        var angle := float(i) * 2.39996
+        var radius := 18.0 + float((i * 17) % 135)
+        var p := Vector3(cos(angle) * radius, 0, sin(angle) * radius)
+        if absf(p.x) < 9.0 or absf(p.z) < 9.0:
+            continue
+        var trunk := MeshInstance3D.new()
+        var tm := CylinderMesh.new()
+        tm.top_radius = 0.14
+        tm.bottom_radius = 0.22
+        tm.height = 2.0
+        trunk.mesh = tm
+        var bark := StandardMaterial3D.new()
+        bark.albedo_color = Color("#60452f")
+        trunk.material_override = bark
+        trunk.position = p + Vector3(0, 1.0, 0)
+        free_drive_root.add_child(trunk)
+        var crown := MeshInstance3D.new()
+        var cm := SphereMesh.new()
+        cm.radius = 1.3
+        cm.height = 2.4
+        crown.mesh = cm
+        var leaves := StandardMaterial3D.new()
+        leaves.albedo_color = Color("#28613a")
+        crown.material_override = leaves
+        crown.position = p + Vector3(0, 2.65, 0)
+        free_drive_root.add_child(crown)
+
+    for street_z in streets:
+        for side in [-1.0, 1.0]:
+            var pole := MeshInstance3D.new()
+            var pm := CylinderMesh.new()
+            pm.top_radius = 0.05
+            pm.bottom_radius = 0.08
+            pm.height = 6.5
+            pole.mesh = pm
+            var metal := StandardMaterial3D.new()
+            metal.albedo_color = Color("#59636b")
+            pole.material_override = metal
+            pole.position = Vector3(side * 8.5, 3.25, street_z + 15.0)
+            free_drive_root.add_child(pole)
+            var lamp := MeshInstance3D.new()
+            var lm := SphereMesh.new()
+            lm.radius = 0.2
+            lamp.mesh = lm
+            var glow := StandardMaterial3D.new()
+            glow.albedo_color = Color("#fff0ce")
+            glow.emission_enabled = true
+            glow.emission = Color("#ffdfa0")
+            glow.emission_energy_multiplier = 1.0
+            lamp.material_override = glow
+            lamp.position = pole.position + Vector3(side * 0.8, 3.0, 0)
+            free_drive_root.add_child(lamp)
+
 func show_race() -> void:
     screen = "race"
     home_panel.visible = false
@@ -1803,12 +1996,12 @@ func choices_lane_for_index(index: int) -> float:
     return [-4.6, 0.0, 4.6][index % 3]
 
 func _process(delta: float) -> void:
-    if camera != null and car != null and screen == "race" and race_started and not race_finished:
+    if camera != null and car != null and (screen == "race" or screen == "free_drive") and race_started and not race_finished:
         var chase_position := car.to_global(Vector3(0.0, 3.8, 8.6))
         camera.global_position = camera.global_position.lerp(chase_position, 1.0 - exp(-5.0 * delta))
         var look_target := car.global_position + car.global_basis * Vector3(0.0, 0.72, -4.8)
         camera.look_at(look_target, Vector3.UP)
-    if screen != "race" or race_finished:
+    if (screen != "race" and screen != "free_drive") or race_finished:
         return
     if not race_started:
         race_countdown -= delta
@@ -1824,6 +2017,11 @@ func _process(delta: float) -> void:
         return
     race_time += delta
     var speed := float(car.get("speed_kmh")) if "speed_kmh" in car else 0.0
+    if screen == "free_drive":
+        free_drive_time += delta
+        speed_label.text = "%03d km/h     FREE DRIVE" % int(speed)
+        race_info_label.text = "OPEN WORLD  •  %02d:%05.2f" % [int(free_drive_time / 60.0), fmod(free_drive_time, 60.0)]
+        return
     race_distance += maxf(0.0, speed / 3.6) * delta
     _update_rival_ai(delta)
     for rival in race_opponents:
