@@ -588,6 +588,29 @@ func _spawn_race_opponents() -> void:
         })
 
 
+func _make_rounded_loft(sections: Array, ring_points: int = 18) -> Mesh:
+    var st := SurfaceTool.new()
+    st.begin(Mesh.PRIMITIVE_TRIANGLES)
+    for section_index in range(sections.size() - 1):
+        var a: Vector4 = sections[section_index]
+        var b: Vector4 = sections[section_index + 1]
+        for ring_index in range(ring_points):
+            var next_ring := (ring_index + 1) % ring_points
+            var angle_a := TAU * float(ring_index) / float(ring_points)
+            var angle_b := TAU * float(next_ring) / float(ring_points)
+            var p00 := Vector3(cos(angle_a) * a.x, a.y + sin(angle_a) * a.z, a.w)
+            var p01 := Vector3(cos(angle_b) * a.x, a.y + sin(angle_b) * a.z, a.w)
+            var p10 := Vector3(cos(angle_a) * b.x, b.y + sin(angle_a) * b.z, b.w)
+            var p11 := Vector3(cos(angle_b) * b.x, b.y + sin(angle_b) * b.z, b.w)
+            st.add_vertex(p00)
+            st.add_vertex(p10)
+            st.add_vertex(p01)
+            st.add_vertex(p01)
+            st.add_vertex(p10)
+            st.add_vertex(p11)
+    st.generate_normals()
+    return st.commit()
+
 func _hide_car_meshes(node: Node) -> void:
     for child in node.get_children():
         if child is MeshInstance3D:
@@ -628,24 +651,38 @@ func _install_detailed_player_car() -> void:
     taillamp.emission_enabled = true
     taillamp.emission = Color("#e10b20")
     taillamp.emission_energy_multiplier = 1.4
-    var body := BoxMesh.new()
-    body.size = Vector3(1.94, 0.48, 3.82)
-    _car_piece(model, "Main_Painted_Body", body, paint, Vector3(0, 0.62, 0))
-    var hood := BoxMesh.new()
-    hood.size = Vector3(1.72, 0.16, 1.18)
-    _car_piece(model, "Sculpted_Bonnet", hood, paint, Vector3(0, 0.91, -1.22))
+    var body := _make_rounded_loft([
+        Vector4(0.72, 0.62, 0.22, -1.98),
+        Vector4(0.91, 0.63, 0.29, -1.72),
+        Vector4(0.97, 0.65, 0.31, -1.20),
+        Vector4(0.94, 0.66, 0.31, -0.55),
+        Vector4(0.94, 0.66, 0.31, 0.65),
+        Vector4(0.97, 0.65, 0.30, 1.35),
+        Vector4(0.88, 0.63, 0.27, 1.78),
+        Vector4(0.68, 0.61, 0.20, 1.98)
+    ], 24)
+    _car_piece(model, "Sculpted_Continuous_Body", body, paint, Vector3.ZERO)
+    var hood := _make_rounded_loft([
+        Vector4(0.62, 0.87, 0.045, -1.82),
+        Vector4(0.79, 0.89, 0.055, -1.48),
+        Vector4(0.78, 0.90, 0.055, -1.05),
+        Vector4(0.70, 0.89, 0.045, -0.72)
+    ], 20)
+    _car_piece(model, "Curved_Bonnet", hood, paint, Vector3.ZERO)
     var bonnet_line := BoxMesh.new()
     bonnet_line.size = Vector3(0.025, 0.012, 0.95)
     var trim := StandardMaterial3D.new()
     trim.albedo_color = Color("#8b111b")
     _car_piece(model, "Bonnet_Center_Detail", bonnet_line, trim, Vector3(0, 1.0, -1.2))
     for side in [-1.0, 1.0]:
-        var fender := BoxMesh.new()
-        fender.size = Vector3(0.18, 0.28, 1.22)
-        _car_piece(model, "Front_Wheel_Arch", fender, paint, Vector3(side * 0.91, 0.76, -1.18))
-        var rear_fender := BoxMesh.new()
-        rear_fender.size = Vector3(0.18, 0.28, 1.15)
-        _car_piece(model, "Rear_Wheel_Arch", rear_fender, paint, Vector3(side * 0.91, 0.76, 1.2))
+        var fender := SphereMesh.new()
+        fender.radius = 0.53
+        fender.height = 0.48
+        _car_piece(model, "Rounded_Front_Fender", fender, paint, Vector3(side * 0.80, 0.70, -1.24), Vector3.ZERO)
+        var rear_fender := SphereMesh.new()
+        rear_fender.radius = 0.53
+        rear_fender.height = 0.48
+        _car_piece(model, "Rounded_Rear_Fender", rear_fender, paint, Vector3(side * 0.80, 0.70, 1.24), Vector3.ZERO)
         var side_skirt := BoxMesh.new()
         side_skirt.size = Vector3(0.13, 0.19, 2.55)
         _car_piece(model, "Side_Skirt", side_skirt, dark, Vector3(side * 0.96, 0.43, 0))
@@ -655,12 +692,21 @@ func _install_detailed_player_car() -> void:
         var side_glass := BoxMesh.new()
         side_glass.size = Vector3(0.035, 0.39, 1.05)
         _car_piece(model, "Side_Window", side_glass, glass, Vector3(side * 0.69, 1.2, 0.0))
-    var cabin := BoxMesh.new()
-    cabin.size = Vector3(1.43, 0.58, 1.68)
-    _car_piece(model, "Tinted_Glass_Cabin", cabin, glass, Vector3(0, 1.13, -0.02))
-    var roof := BoxMesh.new()
-    roof.size = Vector3(1.12, 0.13, 0.82)
-    _car_piece(model, "Roof_Panel", roof, paint, Vector3(0, 1.48, 0.02))
+    var cabin := _make_rounded_loft([
+        Vector4(0.58, 1.12, 0.08, -0.94),
+        Vector4(0.68, 1.22, 0.28, -0.62),
+        Vector4(0.70, 1.28, 0.36, -0.22),
+        Vector4(0.69, 1.28, 0.36, 0.38),
+        Vector4(0.58, 1.16, 0.20, 0.82)
+    ], 20)
+    _car_piece(model, "Curved_Glass_Cabin", cabin, glass, Vector3.ZERO)
+    var roof := _make_rounded_loft([
+        Vector4(0.52, 1.48, 0.045, -0.42),
+        Vector4(0.58, 1.50, 0.055, -0.12),
+        Vector4(0.56, 1.50, 0.055, 0.22),
+        Vector4(0.49, 1.46, 0.04, 0.45)
+    ], 20)
+    _car_piece(model, "Curved_Roof_Panel", roof, paint, Vector3.ZERO)
     var rear_deck := BoxMesh.new()
     rear_deck.size = Vector3(1.7, 0.16, 0.62)
     _car_piece(model, "Rear_Deck", rear_deck, paint, Vector3(0, 0.91, 1.5))
