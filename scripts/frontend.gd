@@ -870,6 +870,113 @@ func _install_detailed_player_car() -> void:
         seat.size = Vector3(0.42, 0.42, 0.42)
         _car_piece(model, "Sport_Seat", seat, dark, Vector3(side * 0.34, 0.98, 0.28))
 
+    _add_precision_details(model)
+
+
+func _add_precision_details(parent: Node3D) -> void:
+    # Extra geometry for brake hardware, vents, panel gaps, trim and cockpit detail.
+    var graphite := StandardMaterial3D.new()
+    graphite.albedo_color = Color("#20262c")
+    graphite.metallic = 0.58
+    graphite.roughness = 0.38
+    var rotor_mat := StandardMaterial3D.new()
+    rotor_mat.albedo_color = Color("#89939c")
+    rotor_mat.metallic = 0.88
+    rotor_mat.roughness = 0.3
+    var caliper_mat := StandardMaterial3D.new()
+    caliper_mat.albedo_color = Color("#c52a32")
+    caliper_mat.metallic = 0.42
+    var rubber_detail := StandardMaterial3D.new()
+    rubber_detail.albedo_color = Color("#080a0c")
+    var chrome_detail := StandardMaterial3D.new()
+    chrome_detail.albedo_color = Color("#d6dde2")
+    chrome_detail.metallic = 0.95
+    var cabin_dark := StandardMaterial3D.new()
+    cabin_dark.albedo_color = Color("#171b20")
+    cabin_dark.roughness = 0.82
+
+    # Visible disc rotors, drilled rotor dots and performance calipers.
+    for side in [-1.0, 1.0]:
+        for z in [-1.28, 1.28]:
+            var disc := CylinderMesh.new()
+            disc.top_radius = 0.285
+            disc.bottom_radius = 0.285
+            disc.height = 0.055
+            _car_piece(parent, "Ventilated_Brake_Rotor", disc, rotor_mat, Vector3(side * 1.075, 0.4, z), Vector3(0, 0, PI * 0.5))
+            var caliper := BoxMesh.new()
+            caliper.size = Vector3(0.105, 0.29, 0.16)
+            _car_piece(parent, "Performance_Brake_Caliper", caliper, caliper_mat, Vector3(side * 1.12, 0.47, z + 0.17))
+            for hole in range(8):
+                var angle := TAU * float(hole) / 8.0
+                var drill := SphereMesh.new()
+                drill.radius = 0.018
+                drill.height = 0.018
+                _car_piece(parent, "Rotor_Drill_Detail", drill, graphite, Vector3(side * 1.11, 0.4 + cos(angle) * 0.235, z + sin(angle) * 0.235))
+        # Door handles and side air outlets.
+        var handle := BoxMesh.new()
+        handle.size = Vector3(0.025, 0.045, 0.19)
+        _car_piece(parent, "Flush_Door_Handle", handle, chrome_detail, Vector3(side * 0.947, 0.76, 0.28))
+        var vent := BoxMesh.new()
+        vent.size = Vector3(0.035, 0.19, 0.42)
+        _car_piece(parent, "Side_Air_Outlet", vent, graphite, Vector3(side * 0.955, 0.61, 0.92))
+        for slat in range(3):
+            var vent_slat := BoxMesh.new()
+            vent_slat.size = Vector3(0.045, 0.018, 0.31)
+            _car_piece(parent, "Side_Vent_Slat", vent_slat, chrome_detail, Vector3(side * 0.98, 0.57 + float(slat) * 0.055, 0.92))
+        var mirror_glass := SphereMesh.new()
+        mirror_glass.radius = 0.07
+        mirror_glass.height = 0.07
+        _car_piece(parent, "Mirror_Reflector", mirror_glass, chrome_detail, Vector3(side * 0.99, 1.12, -0.68))
+        # Slim door shut-lines and rocker trim.
+        var door_line := BoxMesh.new()
+        door_line.size = Vector3(0.012, 0.012, 1.05)
+        _car_piece(parent, "Door_Panel_Gap", door_line, graphite, Vector3(side * 0.951, 0.69, 0.12))
+        var sill := BoxMesh.new()
+        sill.size = Vector3(0.045, 0.07, 2.3)
+        _car_piece(parent, "Lower_Sill_Trim", sill, chrome_detail, Vector3(side * 0.99, 0.34, 0.0))
+
+    # Front grille texture, lower intakes, hood washers and rear diffuser fins.
+    for x in [-0.28, -0.14, 0.0, 0.14, 0.28]:
+        var grille_bar := BoxMesh.new()
+        grille_bar.size = Vector3(0.025, 0.11, 0.018)
+        _car_piece(parent, "Front_Grille_Vertical_Slat", grille_bar, chrome_detail, Vector3(x, 0.62, -1.982))
+    for side in [-1.0, 1.0]:
+        var intake := BoxMesh.new()
+        intake.size = Vector3(0.42, 0.11, 0.025)
+        _car_piece(parent, "Front_Bumper_Intake", intake, rubber_detail, Vector3(side * 0.68, 0.48, -1.965))
+        var rear_fin := BoxMesh.new()
+        rear_fin.size = Vector3(0.055, 0.14, 0.28)
+        _car_piece(parent, "Diffuser_Vertical_Fin", rear_fin, graphite, Vector3(side * 0.48, 0.31, 1.89))
+    for i in range(4):
+        var hood_vent := BoxMesh.new()
+        hood_vent.size = Vector3(0.055, 0.018, 0.25)
+        _car_piece(parent, "Bonnet_Heat_Extractor", hood_vent, graphite, Vector3(-0.34 + float(i) * 0.22, 0.94, -1.16))
+    for x in [-0.52, -0.26, 0.0, 0.26, 0.52]:
+        var rear_grille := BoxMesh.new()
+        rear_grille.size = Vector3(0.025, 0.12, 0.02)
+        _car_piece(parent, "Rear_Diffuser_Fin", rear_grille, chrome_detail, Vector3(x, 0.36, 1.995))
+
+    # Cockpit: steering wheel, centre console, instrument cluster and seat bolsters.
+    var steering_ring := TorusMesh.new()
+    steering_ring.inner_radius = 0.025
+    steering_ring.outer_radius = 0.17
+    _car_piece(parent, "Cockpit_Steering_Wheel", steering_ring, cabin_dark, Vector3(0.0, 1.13, -0.54), Vector3(PI * 0.5, 0, 0))
+    var steering_column := CylinderMesh.new()
+    steering_column.top_radius = 0.035
+    steering_column.bottom_radius = 0.035
+    steering_column.height = 0.22
+    _car_piece(parent, "Steering_Column", steering_column, graphite, Vector3(0.0, 1.05, -0.54), Vector3(PI * 0.5, 0, 0))
+    var centre_console := BoxMesh.new()
+    centre_console.size = Vector3(0.22, 0.12, 0.65)
+    _car_piece(parent, "Centre_Console", centre_console, cabin_dark, Vector3(0, 1.02, 0.03))
+    var instrument := BoxMesh.new()
+    instrument.size = Vector3(0.46, 0.12, 0.035)
+    _car_piece(parent, "Digital_Instrument_Cluster", instrument, graphite, Vector3(0, 1.19, -0.76))
+    for side in [-1.0, 1.0]:
+        var bolster := BoxMesh.new()
+        bolster.size = Vector3(0.09, 0.42, 0.48)
+        _car_piece(parent, "Seat_Side_Bolster", bolster, cabin_dark, Vector3(side * 0.34, 1.0, 0.28))
+
 func _car_piece(parent: Node3D, label: String, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> void:
     var p := MeshInstance3D.new()
     p.name = label
@@ -986,6 +1093,8 @@ func _build_detailed_rival_car(rival: Node3D, paint: StandardMaterial3D, style: 
     var stripe_mat := StandardMaterial3D.new()
     stripe_mat.albedo_color = [Color("#f4f4f4"), Color("#111111"), Color("#f0b323"), Color("#36b7d9")][style % 4]
     _car_piece(rival, "Roof_Stripe", stripe, stripe_mat, Vector3(0, 1.56, 0))
+
+    _add_precision_details(rival)
 
 func _race_position() -> int:
     var place := 1
