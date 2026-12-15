@@ -258,41 +258,41 @@ func _make_race_controls() -> void:
     race_controls.add_child(countdown_label)
     var steering := HBoxContainer.new()
     steering.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-    steering.offset_left = 24
-    steering.offset_top = -118
-    steering.offset_right = 238
-    steering.offset_bottom = -22
+    steering.offset_left = 18
+    steering.offset_top = -132
+    steering.offset_right = 292
+    steering.offset_bottom = -16
     steering.add_theme_constant_override("separation", 14)
     race_controls.add_child(steering)
-    _add_hold_button(steering, "◀", "steer_left", Vector2(100, 96))
-    _add_hold_button(steering, "▶", "steer_right", Vector2(100, 96))
+    _add_hold_button(steering, "◀", "steer_left", Vector2(132, 116))
+    _add_hold_button(steering, "▶", "steer_right", Vector2(132, 116))
     var pedals := VBoxContainer.new()
     pedals.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-    pedals.offset_left = -244
-    pedals.offset_top = -228
-    pedals.offset_right = -22
+    pedals.offset_left = -278
+    pedals.offset_top = -270
+    pedals.offset_right = -16
     pedals.offset_bottom = -22
     pedals.add_theme_constant_override("separation", 12)
     race_controls.add_child(pedals)
-    _add_hold_button(pedals, "HANDBRAKE", "handbrake", Vector2(220, 64))
+    _add_hold_button(pedals, "HANDBRAKE", "handbrake", Vector2(260, 72))
     var gears := HBoxContainer.new()
     gears.add_theme_constant_override("separation", 10)
     pedals.add_child(gears)
-    _add_hold_button(gears, "GEAR −", "gear_down", Vector2(105, 64), true)
-    _add_hold_button(gears, "GEAR +", "gear_up", Vector2(105, 64), true)
+    _add_hold_button(gears, "GEAR −", "gear_down", Vector2(125, 72), true)
+    _add_hold_button(gears, "GEAR +", "gear_up", Vector2(125, 72), true)
     var bottom := HBoxContainer.new()
     bottom.add_theme_constant_override("separation", 10)
     pedals.add_child(bottom)
-    _add_hold_button(bottom, "BRAKE", "brake", Vector2(105, 86))
-    _add_hold_button(bottom, "GAS", "throttle", Vector2(105, 86))
+    _add_hold_button(bottom, "BRAKE", "brake", Vector2(125, 104))
+    _add_hold_button(bottom, "GAS", "throttle", Vector2(125, 104))
     var exit := _button("PAUSE / MENU", Vector2(170, 56))
-    exit.position = Vector2(24, 70)
+    exit.position = Vector2(18, 68)
     exit.pressed.connect(show_home)
     race_controls.add_child(exit)
 
 func _add_hold_button(parent: Control, caption: String, action: String, size: Vector2, tap := false) -> void:
     var b := _button(caption, size)
-    b.add_theme_font_size_override("font_size", 17)
+    b.add_theme_font_size_override("font_size", 21)
     if tap:
         b.pressed.connect(func():
             Input.action_press(action)
