@@ -42,6 +42,11 @@ var race_opponents: Array[Dictionary] = []
 var race_info_label: Label
 var countdown_label: Label
 var results_panel: Control
+var engine_audio: AudioStreamPlayer
+var engine_audio_playback: AudioStreamGeneratorPlayback
+var engine_audio_phase := 0.0
+var garage_rotation_enabled := true
+var garage_view_angle := 0.0
 
 
 func _ready() -> void:
@@ -57,6 +62,7 @@ func _ready() -> void:
     _ensure_render_camera()
     _ensure_world_lighting()
     _build_ui()
+    _setup_engine_audio()
     show_home()
 
 
@@ -326,6 +332,12 @@ func _make_garage_panel() -> void:
         var b := _button(part, Vector2(245, 56))
         b.pressed.connect(func(): focus_part(part))
         left.add_child(b)
+    left.add_child(_label("CAMERA ANGLES", 16, Color("#6ed0ff")))
+    for view in ["FRONT VIEW", "SIDE VIEW", "REAR VIEW", "CABIN VIEW"]:
+        var view_button := _button(view, Vector2(245, 46))
+        view_button.add_theme_font_size_override("font_size", 16)
+        view_button.pressed.connect(func(): _garage_view(view))
+        left.add_child(view_button)
 
     var right := _panel(garage_panel, "UpgradeInfo", Color(0.02, 0.05, 0.08, 0.93))
     right.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
@@ -1615,6 +1627,7 @@ func show_home() -> void:
 
 func show_garage() -> void:
     screen = "garage"
+    garage_rotation_enabled = true
     race_active = false
     if car is RigidBody3D:
         (car as RigidBody3D).freeze = true
@@ -1838,6 +1851,7 @@ func _restore_camera() -> void:
 
 func focus_part(part: String) -> void:
     selected_part = part
+    garage_rotation_enabled = false
     title_label.text = part
     var descriptions := {
         "FULL CAR": "360° overview of your current car. Choose a part to inspect it up close.",
@@ -1850,6 +1864,28 @@ func focus_part(part: String) -> void:
     }
     detail_label.text = descriptions.get(part, "Select an upgrade.")
     _move_camera_to_part(part)
+
+func _garage_view(view: String) -> void:
+    if car == null or camera == null:
+        return
+    garage_rotation_enabled = false
+    var target := car.global_position + Vector3(0, 0.85, 0)
+    var offset := Vector3(0, 2.4, 6.8)
+    match view:
+        "FRONT VIEW":
+            offset = Vector3(0, 2.0, -6.8)
+        "SIDE VIEW":
+            offset = Vector3(6.8, 2.0, 0)
+        "REAR VIEW":
+            offset = Vector3(0, 2.0, 6.8)
+        "CABIN VIEW":
+            target = car.to_global(Vector3(0, 1.18, -0.1))
+            offset = Vector3(0.0, 1.45, -2.1)
+    var destination := car.to_global(offset) if view != "SIDE VIEW" else car.to_global(offset)
+    var tween := create_tween()
+    tween.set_parallel(true)
+    tween.tween_property(camera, "global_position", destination, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+    tween.tween_callback(func(): camera.look_at(target, Vector3.UP)).set_delay(0.48)
 
 func _move_camera_to_part(part: String) -> void:
     if camera == null or car == null:
@@ -1995,7 +2031,39 @@ func _update_rival_ai(delta: float) -> void:
 func choices_lane_for_index(index: int) -> float:
     return [-4.6, 0.0, 4.6][index % 3]
 
+func _setup_engine_audio() -> void:
+    engine_audio = AudioStreamPlayer.new()
+    engine_audio.name = "ApexSim_Procedural_Engine_Audio"
+    engine_audio.bus = "Master"
+    var generator := AudioStreamGenerator.new()
+    generator.mix_rate = 22050.0
+    generator.buffer_length = 0.18
+    engine_audio.stream = generator
+    add_child(engine_audio)
+    engine_audio.play()
+    engine_audio_playback = engine_audio.get_stream_playback() as AudioStreamGeneratorPlayback
+
+func _update_engine_audio(delta: float) -> void:
+    if engine_audio_playback == null or car == null:
+        return
+    var rpm := float(car.get("engine_rpm")) if "engine_rpm" in car else 950.0
+    var throttle := float(car.get("throttle_input")) if "throttle_input" in car else 0.0
+    var frames := mini(engine_audio_playback.get_frames_available(), int(22050.0 * delta) + 180)
+    for i in range(frames):
+        var fundamental := clampf(rpm / 60.0 * 2.0, 28.0, 250.0)
+        var amplitude := 0.035 + throttle * 0.095
+        if screen == "garage":
+            amplitude = 0.025
+        var sample := sin(engine_audio_phase) * 0.62 + sin(engine_audio_phase * 2.0) * 0.24 + sin(engine_audio_phase * 3.0) * 0.10
+        sample += sin(engine_audio_phase * 0.5) * 0.08
+        var value := clampf(sample * amplitude, -0.22, 0.22)
+        engine_audio_playback.push_frame(Vector2(value, value))
+        engine_audio_phase = fmod(engine_audio_phase + TAU * fundamental / 22050.0, TAU)
+
 func _process(delta: float) -> void:
+    if screen == "garage" and car != null and garage_rotation_enabled:
+        car.rotate_y(delta * 0.24)
+    _update_engine_audio(delta)
     if camera != null and car != null and (screen == "race" or screen == "free_drive") and race_started and not race_finished:
         var chase_position := car.to_global(Vector3(0.0, 3.8, 8.6))
         camera.global_position = camera.global_position.lerp(chase_position, 1.0 - exp(-5.0 * delta))
