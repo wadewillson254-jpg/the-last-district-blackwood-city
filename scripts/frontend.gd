@@ -24,6 +24,13 @@ var original_camera_process := true
 var race_time := 0.0
 var race_distance := 0.0
 var race_target_distance := 1200.0
+var track_center := Vector3.ZERO
+var track_y := 0.0
+var track_radius_x := 72.0
+var track_radius_z := 44.0
+var track_width := 16.0
+var track_length := 2.0 * PI * sqrt((72.0 * 72.0 + 44.0 * 44.0) * 0.5)
+var track_root: Node3D
 var race_countdown := 3.0
 var race_started := false
 var race_finished := false
@@ -344,11 +351,141 @@ func _begin_race() -> void:
         body.freeze = true
         body.linear_velocity = Vector3.ZERO
         body.angular_velocity = Vector3.ZERO
-        race_start_position = body.global_position
-        race_forward = -body.global_transform.basis.z.normalized()
+        track_center = body.global_position
+        track_y = track_center.y - 0.62
+        _build_race_track()
+        race_start_position = _track_point(0.0) + Vector3(0, 0.62, 0)
+        race_forward = Vector3.RIGHT
+        body.global_transform = Transform3D(Basis.looking_at(race_forward, Vector3.UP), race_start_position)
         _spawn_race_opponents()
     countdown_label.text = "3"
     _restore_camera()
+
+
+func _track_point(distance: float, lane_offset: float = 0.0) -> Vector3:
+    var angle := -PI * 0.5 + (distance / track_length) * TAU
+    var point := Vector3(track_radius_x * cos(angle), track_y, track_radius_z * sin(angle))
+    var tangent := Vector3(-track_radius_x * sin(angle), 0.0, track_radius_z * cos(angle)).normalized()
+    return track_center + point + Vector3(-tangent.z, 0.0, tangent.x) * lane_offset
+
+func _build_race_track() -> void:
+    if track_root != null and is_instance_valid(track_root):
+        track_root.queue_free()
+    track_root = Node3D.new()
+    track_root.name = "ApexSim_RaceCircuit"
+    world.add_child(track_root)
+    var vertices := PackedVector3Array()
+    var indices := PackedInt32Array()
+    var samples := 160
+    for i in range(samples + 1):
+        var angle := -PI * 0.5 + float(i) / float(samples) * TAU
+        var c := Vector3(track_radius_x * cos(angle), track_y, track_radius_z * sin(angle))
+        var tangent := Vector3(-track_radius_x * sin(angle), 0.0, track_radius_z * cos(angle)).normalized()
+        var side := Vector3(-tangent.z, 0.0, tangent.x) * track_width * 0.5
+        vertices.append(c - side)
+        vertices.append(c + side)
+    for i in range(samples):
+        var n := i * 2
+        indices.append_array(PackedInt32Array([n, n + 2, n + 1, n + 1, n + 2, n + 3]))
+    var arrays := []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = vertices
+    arrays[Mesh.ARRAY_INDEX] = indices
+    var road_mesh := ArrayMesh.new()
+    road_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+    var asphalt := StandardMaterial3D.new()
+    asphalt.albedo_color = Color("#252a30")
+    asphalt.roughness = 0.92
+    road_mesh.surface_set_material(0, asphalt)
+    var road := StaticBody3D.new()
+    road.name = "Circuit_Asphalt"
+    var road_visual := MeshInstance3D.new()
+    road_visual.mesh = road_mesh
+    road.add_child(road_visual)
+    var collision := CollisionShape3D.new()
+    var shape := ConcavePolygonShape3D.new()
+    shape.set_faces(road_mesh.get_faces())
+    collision.shape = shape
+    road.add_child(collision)
+    track_root.add_child(road)
+    _add_track_edges(samples)
+    _add_track_markings(samples)
+    _add_track_environment()
+
+func _add_track_edges(samples: int) -> void:
+    for edge in [-1.0, 1.0]:
+        for i in range(samples):
+            var a1 := -PI * 0.5 + float(i) / float(samples) * TAU
+            var a2 := -PI * 0.5 + float(i + 1) / float(samples) * TAU
+            var p1 := Vector3(track_radius_x * cos(a1), track_y + 0.52, track_radius_z * sin(a1))
+            var p2 := Vector3(track_radius_x * cos(a2), track_y + 0.52, track_radius_z * sin(a2))
+            var tangent := (p2 - p1).normalized()
+            var barrier := StaticBody3D.new()
+            var visual := MeshInstance3D.new()
+            var mesh := BoxMesh.new()
+            mesh.size = Vector3(1.1, 1.05, (p2 - p1).length() + 0.2)
+            visual.mesh = mesh
+            var mat := StandardMaterial3D.new()
+            mat.albedo_color = Color("#d7dce1") if i % 2 == 0 else Color("#bd2730")
+            visual.material_override = mat
+            visual.position = track_center + p1 + Vector3(-tangent.z, 0, tangent.x) * edge * (track_width * 0.5 + 0.7)
+            visual.rotation.y = atan2(tangent.x, tangent.z)
+            barrier.add_child(visual)
+            var collision := CollisionShape3D.new()
+            var box_shape := BoxShape3D.new()
+            box_shape.size = mesh.size
+            collision.shape = box_shape
+            collision.position = visual.position
+            collision.rotation.y = visual.rotation.y
+            barrier.add_child(collision)
+            track_root.add_child(barrier)
+
+func _add_track_markings(samples: int) -> void:
+    var mat := StandardMaterial3D.new()
+    mat.albedo_color = Color("#e9edf0")
+    for i in range(0, samples, 4):
+        var angle := -PI * 0.5 + float(i) / float(samples) * TAU
+        var center := track_center + Vector3(track_radius_x * cos(angle), track_y + 0.025, track_radius_z * sin(angle))
+        var tangent := Vector3(-track_radius_x * sin(angle), 0, track_radius_z * cos(angle)).normalized()
+        var dash := MeshInstance3D.new()
+        var mesh := BoxMesh.new()
+        mesh.size = Vector3(0.16, 0.025, 2.0)
+        dash.mesh = mesh
+        dash.material_override = mat
+        dash.position = center
+        dash.rotation.y = atan2(tangent.x, tangent.z)
+        track_root.add_child(dash)
+    var line := MeshInstance3D.new()
+    var line_mesh := BoxMesh.new()
+    line_mesh.size = Vector3(track_width - 0.5, 0.035, 1.0)
+    line.mesh = line_mesh
+    var white := StandardMaterial3D.new()
+    white.albedo_color = Color.WHITE
+    line.material_override = white
+    line.position = _track_point(0.0) + Vector3(0, 0.04, 0)
+    track_root.add_child(line)
+
+func _add_track_environment() -> void:
+    for side in [-1.0, 1.0]:
+        var stand := MeshInstance3D.new()
+        var mesh := BoxMesh.new()
+        mesh.size = Vector3(28, 5.5, 8)
+        stand.mesh = mesh
+        var mat := StandardMaterial3D.new()
+        mat.albedo_color = Color("#596574")
+        stand.material_override = mat
+        stand.position = track_center + Vector3(side * 92.0, track_y + 2.7, 0)
+        track_root.add_child(stand)
+        for row in range(3):
+            var seats := MeshInstance3D.new()
+            var seat_mesh := BoxMesh.new()
+            seat_mesh.size = Vector3(26, 0.4, 1.0)
+            seats.mesh = seat_mesh
+            var seat_mat := StandardMaterial3D.new()
+            seat_mat.albedo_color = [Color("#1769aa"), Color("#d71920"), Color("#e7e9ec")][row]
+            seats.material_override = seat_mat
+            seats.position = stand.position + Vector3(0, -1.2 + float(row) * 1.3, -2.0 + float(row) * 1.3)
+            track_root.add_child(seats)
 
 func _spawn_race_opponents() -> void:
     for child in world.get_children():
@@ -364,7 +501,7 @@ func _spawn_race_opponents() -> void:
         paint.metallic = 0.55
         var shell := MeshInstance3D.new()
         var shell_mesh := BoxMesh.new()
-        shell_mesh.size = Vector3(1.75, 0.62, 3.8)
+        shell_mesh.size = Vector3(1.85, 0.62, 3.9)
         shell.mesh = shell_mesh
         shell.material_override = paint
         shell.position.y = 0.62
@@ -376,9 +513,11 @@ func _spawn_race_opponents() -> void:
         cabin.material_override = paint
         cabin.position = Vector3(0, 1.12, -0.15)
         rival.add_child(cabin)
-        var initial := Vector3((float(i) - 1.5) * 3.0, 0.0, 8.0 + float(i / 2) * 5.0)
-        rival.global_transform = Transform3D(Basis.looking_at(race_forward, Vector3.UP), race_start_position + initial)
-        race_opponents.append({"node": rival, "speed": 39.0 + float(i) * 2.6, "distance": -8.0 - float(i / 2) * 5.0})
+        var d := 10.0 + float(i) * 8.0
+        var angle := -PI * 0.5 + (d / track_length) * TAU
+        var tangent := Vector3(-track_radius_x * sin(angle), 0, track_radius_z * cos(angle)).normalized()
+        rival.global_transform = Transform3D(Basis.looking_at(tangent, Vector3.UP), _track_point(d, (float(i) - 1.5) * 2.7) + Vector3(0, 0.62, 0))
+        race_opponents.append({"node": rival, "speed": 43.0 + float(i) * 3.4, "distance": d, "lane": (float(i) - 1.5) * 2.7})
 
 func _race_position() -> int:
     var place := 1
@@ -554,10 +693,11 @@ func _process(delta: float) -> void:
         rival.distance = float(rival.distance) + float(rival.speed) * delta
         var rival_node := rival.node as Node3D
         if is_instance_valid(rival_node):
-            var lane := (race_opponents.find(rival) - 1.5) * 3.0
-            var behind := race_distance - float(rival.distance)
-            rival_node.global_position = race_start_position + race_forward * -behind + Vector3(lane, 0, 0)
-            rival_node.global_basis = Basis.looking_at(race_forward, Vector3.UP)
+            var rival_distance := float(rival.distance)
+            var angle := -PI * 0.5 + (rival_distance / track_length) * TAU
+            var tangent := Vector3(-track_radius_x * sin(angle), 0, track_radius_z * cos(angle)).normalized()
+            rival_node.global_position = _track_point(rival_distance, float(rival.lane)) + Vector3(0, 0.62, 0)
+            rival_node.global_basis = Basis.looking_at(tangent, Vector3.UP)
     speed_label.text = "%03d km/h     GEAR %d" % [int(speed), int(car.get("current_gear")) if "current_gear" in car else 1]
     race_info_label.text = "POSITION %d/5  •  %d / 1200 m  •  %02d:%05.2f" % [_race_position(), int(race_distance), int(race_time / 60.0), fmod(race_time, 60.0)]
     if race_distance >= race_target_distance:
