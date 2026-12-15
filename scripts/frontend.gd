@@ -124,27 +124,41 @@ func _ensure_render_camera() -> void:
     camera = Camera3D.new()
     camera.name = "ApexSim_Active_Camera"
     camera.current = true
-    camera.fov = 68.0
+    camera.fov = 62.0
+    camera.near = 0.08
+    camera.far = 1800.0
     world.add_child(camera)
     var focus := car.global_position if car != null else Vector3.ZERO
-    camera.global_position = focus + Vector3(0, 17, 27)
-    camera.look_at(focus, Vector3.UP)
+    camera.global_position = focus + Vector3(5.2, 2.8, 7.2)
+    camera.look_at(focus + Vector3(0, 0.65, 0), Vector3.UP)
 
 
 func _ensure_world_lighting() -> void:
     var light := DirectionalLight3D.new()
     light.name = "ApexSim_Sun"
     light.rotation_degrees = Vector3(-48, -28, 0)
-    light.light_energy = 1.35
+    light.light_energy = 1.15
+    light.shadow_enabled = true
+    light.directional_shadow_max_distance = 180.0
     world.add_child(light)
     var environment := WorldEnvironment.new()
     environment.name = "ApexSim_Environment"
     var env := Environment.new()
-    env.background_mode = Environment.BG_COLOR
-    env.background_color = Color("#8295a8")
+    env.background_mode = Environment.BG_SKY
+    var sky := Sky.new()
+    var sky_material := ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color("#172638")
+    sky_material.sky_horizon_color = Color("#9aabb8")
+    sky_material.ground_bottom_color = Color("#18232a")
+    sky_material.ground_horizon_color = Color("#687984")
+    sky.sky_material = sky_material
+    env.sky = sky
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color("#aabed0")
-    env.ambient_light_energy = 0.8
+    env.ambient_light_color = Color("#b7c5d1")
+    env.ambient_light_energy = 0.62
+    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.tonemap_exposure = 0.95
+    env.tonemap_white = 6.0
     environment.environment = env
     world.add_child(environment)
 
@@ -1169,9 +1183,10 @@ func _restore_camera() -> void:
     camera.current = true
     camera.set_process(false)
     camera.set_physics_process(false)
-    if car != null:
-        camera.global_position = car.global_position + Vector3(0, 17, 27)
-        camera.look_at(car.global_position, Vector3.UP)
+    var destination := car.to_global(Vector3(5.2, 2.8, 7.2))
+    var target := car.global_position + Vector3(0, 0.72, 0)
+    camera.global_position = destination
+    camera.look_at(target, Vector3.UP)
 
 func focus_part(part: String) -> void:
     selected_part = part
@@ -1333,6 +1348,11 @@ func choices_lane_for_index(index: int) -> float:
     return [-4.6, 0.0, 4.6][index % 3]
 
 func _process(delta: float) -> void:
+    if camera != null and car != null and screen == "race" and race_started and not race_finished:
+        var chase_position := car.to_global(Vector3(0.0, 3.8, 8.6))
+        camera.global_position = camera.global_position.lerp(chase_position, 1.0 - exp(-5.0 * delta))
+        var look_target := car.global_position + car.global_basis * Vector3(0.0, 0.72, -4.8)
+        camera.look_at(look_target, Vector3.UP)
     if screen != "race" or race_finished:
         return
     if not race_started:
