@@ -1314,6 +1314,46 @@ func _build_detailed_rival_car(rival: Node3D, paint: StandardMaterial3D, style: 
     stripe_mat.albedo_color = [Color("#f4f4f4"), Color("#111111"), Color("#f0b323"), Color("#36b7d9")][style % 4]
     _car_piece(rival, "Roof_Stripe", stripe, stripe_mat, Vector3(0, 1.56, 0))
 
+    # Distinct aerodynamic silhouettes per rival: not merely different paint.
+    if style % 4 == 0:
+        var wing_blade := BoxMesh.new()
+        wing_blade.size = Vector3(1.82, 0.13, 0.30)
+        _car_piece(rival, "GT_Wide_Aero_Wing", wing_blade, dark, Vector3(0, 1.31, 1.86))
+        for side in [-1.0, 1.0]:
+            var endplate := BoxMesh.new()
+            endplate.size = Vector3(0.08, 0.25, 0.32)
+            _car_piece(rival, "GT_Wing_Endplate", endplate, dark, Vector3(side * 0.88, 1.25, 1.86))
+    elif style % 4 == 1:
+        var scoop := _make_rounded_loft([
+            Vector4(0.16, 1.54, 0.035, -0.35),
+            Vector4(0.22, 1.66, 0.06, -0.05),
+            Vector4(0.20, 1.64, 0.05, 0.28)
+        ], 12)
+        _car_piece(rival, "Raised_Roof_Air_Scoop", scoop, dark, Vector3.ZERO)
+        var front_lip := BoxMesh.new()
+        front_lip.size = Vector3(2.08, 0.08, 0.44)
+        _car_piece(rival, "Extended_Front_Lip", front_lip, dark, Vector3(0, 0.32, -2.02))
+    elif style % 4 == 2:
+        for side in [-1.0, 1.0]:
+            var vent := BoxMesh.new()
+            vent.size = Vector3(0.36, 0.045, 0.52)
+            _car_piece(rival, "Bonnet_Heat_Extractor", vent, dark, Vector3(side * 0.43, 0.925, -1.18), Vector3(deg_to_rad(-8), 0, 0))
+            var flare := _make_rounded_loft([
+                Vector4(0.12, 0.58, 0.08, -0.48),
+                Vector4(0.16, 0.68, 0.10, 0.0),
+                Vector4(0.12, 0.58, 0.08, 0.48)
+            ], 12)
+            _car_piece(rival, "Widebody_Fender_Flare", flare, paint, Vector3(side * 0.92, 0, 1.25))
+    else:
+        for side in [-1.0, 1.0]:
+            var blade := BoxMesh.new()
+            blade.size = Vector3(0.10, 0.32, 1.12)
+            _car_piece(rival, "Carbon_Side_Aero_Blade", blade, dark, Vector3(side * 0.99, 0.48, 0.35), Vector3(deg_to_rad(-8), 0, 0))
+        var diffuser_fin := BoxMesh.new()
+        diffuser_fin.size = Vector3(0.06, 0.22, 0.38)
+        for fin in range(5):
+            _car_piece(rival, "Rear_Diffuser_Vertical_Fin", diffuser_fin, dark, Vector3(-0.62 + fin * 0.31, 0.31, 1.98))
+
     _add_precision_details(rival)
 
 func _race_position() -> int:
