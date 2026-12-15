@@ -670,6 +670,129 @@ func _add_track_environment() -> void:
         lamp.position = pos + Vector3(0, 10.8, 0)
         track_root.add_child(lamp)
 
+
+    # Pit complex: layered paddock building, garage bays, glazing and roof canopy.
+    var concrete := StandardMaterial3D.new()
+    concrete.albedo_color = Color("#69747d")
+    concrete.roughness = 0.86
+    var dark_glass := StandardMaterial3D.new()
+    dark_glass.albedo_color = Color("#102b3b")
+    dark_glass.metallic = 0.48
+    dark_glass.roughness = 0.2
+    var accent := StandardMaterial3D.new()
+    accent.albedo_color = Color("#168dc1")
+    var pit_base := Vector3(-track_radius_x - 24.0, track_y, -4.0)
+    for floor_index in range(2):
+        var floor_mesh := BoxMesh.new()
+        floor_mesh.size = Vector3(38.0, 3.2, 9.0)
+        var floor_node := MeshInstance3D.new()
+        floor_node.mesh = floor_mesh
+        floor_node.material_override = concrete
+        floor_node.position = pit_base + Vector3(0, 2.0 + floor_index * 3.2, 0)
+        track_root.add_child(floor_node)
+        for window_index in range(12):
+            var window_mesh := BoxMesh.new()
+            window_mesh.size = Vector3(2.45, 1.55, 0.08)
+            var window_node := MeshInstance3D.new()
+            window_node.mesh = window_mesh
+            window_node.material_override = dark_glass
+            window_node.position = pit_base + Vector3(-17.0 + window_index * 3.05, 2.0 + floor_index * 3.2, -4.57)
+            track_root.add_child(window_node)
+    var roof_mesh := BoxMesh.new()
+    roof_mesh.size = Vector3(40.0, 0.55, 11.0)
+    var roof_node := MeshInstance3D.new()
+    roof_node.mesh = roof_mesh
+    roof_node.material_override = graphite_track_material()
+    roof_node.position = pit_base + Vector3(0, 8.1, 0)
+    track_root.add_child(roof_node)
+    for bay in range(6):
+        var door_mesh := BoxMesh.new()
+        door_mesh.size = Vector3(5.2, 2.45, 0.10)
+        var door_node := MeshInstance3D.new()
+        door_node.mesh = door_mesh
+        door_node.material_override = dark_glass
+        door_node.position = pit_base + Vector3(-15.0 + bay * 6.0, 0.95, -4.62)
+        track_root.add_child(door_node)
+        var header_mesh := BoxMesh.new()
+        header_mesh.size = Vector3(5.2, 0.32, 0.18)
+        var header_node := MeshInstance3D.new()
+        header_node.mesh = header_mesh
+        header_node.material_override = accent
+        header_node.position = pit_base + Vector3(-15.0 + bay * 6.0, 2.45, -4.62)
+        track_root.add_child(header_node)
+
+    # Start/finish gantry with supports, overhead beam and illuminated panels.
+    var gantry_mat := StandardMaterial3D.new()
+    gantry_mat.albedo_color = Color("#202a34")
+    gantry_mat.metallic = 0.72
+    var gantry_center := _track_point(0.0) + Vector3(0, 7.2, 0)
+    for side in [-1.0, 1.0]:
+        var support_mesh := BoxMesh.new()
+        support_mesh.size = Vector3(0.38, 7.2, 0.38)
+        var support := MeshInstance3D.new()
+        support.mesh = support_mesh
+        support.material_override = gantry_mat
+        support.position = gantry_center + Vector3(side * 8.6, -3.6, 0)
+        track_root.add_child(support)
+    var beam_mesh := BoxMesh.new()
+    beam_mesh.size = Vector3(18.0, 0.65, 0.6)
+    var beam := MeshInstance3D.new()
+    beam.mesh = beam_mesh
+    beam.material_override = gantry_mat
+    beam.position = gantry_center
+    track_root.add_child(beam)
+    for panel_index in range(8):
+        var panel_mesh := BoxMesh.new()
+        panel_mesh.size = Vector3(1.35, 0.42, 0.12)
+        var panel := MeshInstance3D.new()
+        panel.mesh = panel_mesh
+        panel.material_override = accent if panel_index % 2 == 0 else dark_glass
+        panel.position = gantry_center + Vector3(-6.0 + panel_index * 1.7, -0.05, -0.37)
+        track_root.add_child(panel)
+
+    # Trackside sponsor boards and a pit wall add depth and scale.
+    var board_mat := StandardMaterial3D.new()
+    board_mat.albedo_color = Color("#e4e9ed")
+    var board_accent := StandardMaterial3D.new()
+    board_accent.albedo_color = Color("#d51e32")
+    for i in range(18):
+        var angle := TAU * float(i) / 18.0
+        var outward := Vector3(cos(angle), 0.0, sin(angle))
+        var board := MeshInstance3D.new()
+        var board_mesh := BoxMesh.new()
+        board_mesh.size = Vector3(5.2, 1.05, 0.16)
+        board.mesh = board_mesh
+        board.material_override = board_mat if i % 2 == 0 else board_accent
+        board.position = track_center + Vector3(outward.x * 88.0, track_y + 1.2, outward.z * 60.0)
+        board.look_at(board.position + Vector3(-outward.x, 0, -outward.z), Vector3.UP)
+        track_root.add_child(board)
+
+    # More articulated grandstand rows, rails and vertical supports.
+    for side in [-1.0, 1.0]:
+        for row in range(5):
+            var row_mesh := BoxMesh.new()
+            row_mesh.size = Vector3(30.0, 0.22, 0.7)
+            var row_node := MeshInstance3D.new()
+            row_node.mesh = row_mesh
+            row_node.material_override = accent if row % 2 == 0 else concrete
+            row_node.position = track_center + Vector3(side * 92.0, track_y + 1.0 + row * 0.78, -4.0 + row * 1.35)
+            track_root.add_child(row_node)
+        for post_index in range(9):
+            var post_mesh := BoxMesh.new()
+            post_mesh.size = Vector3(0.22, 6.0, 0.22)
+            var post := MeshInstance3D.new()
+            post.mesh = post_mesh
+            post.material_override = gantry_mat
+            post.position = track_center + Vector3(side * 105.0, track_y + 3.0, -7.0 + post_index * 1.75)
+            track_root.add_child(post)
+
+func graphite_track_material() -> StandardMaterial3D:
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color("#26323c")
+    material.metallic = 0.62
+    material.roughness = 0.48
+    return material
+
 func _spawn_race_opponents() -> void:
     for child in world.get_children():
         if child.name.begins_with("RaceOpponent_"):
