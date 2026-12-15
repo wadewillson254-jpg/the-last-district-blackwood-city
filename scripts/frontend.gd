@@ -47,6 +47,8 @@ func _ready() -> void:
     add_child(world)
     await get_tree().process_frame
     car = _find_car(world)
+    if car != null:
+        _install_detailed_player_car()
     camera = _find_camera(world)
     _hide_original_hud()
     _build_ui()
@@ -585,6 +587,148 @@ func _spawn_race_opponents() -> void:
             "braking": false
         })
 
+
+func _hide_car_meshes(node: Node) -> void:
+    for child in node.get_children():
+        if child is MeshInstance3D:
+            (child as MeshInstance3D).visible = false
+        _hide_car_meshes(child)
+
+func _install_detailed_player_car() -> void:
+    if car == null:
+        return
+    _hide_car_meshes(car)
+    var model := Node3D.new()
+    model.name = "ApexSim_Detailed_Player_Car"
+    car.add_child(model)
+    var paint := StandardMaterial3D.new()
+    paint.albedo_color = Color("#c91f2b")
+    paint.metallic = 0.72
+    paint.roughness = 0.24
+    var dark := StandardMaterial3D.new()
+    dark.albedo_color = Color("#10151b")
+    dark.metallic = 0.25
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color("#142b3c")
+    glass.metallic = 0.55
+    glass.roughness = 0.12
+    var chrome := StandardMaterial3D.new()
+    chrome.albedo_color = Color("#c5cbd0")
+    chrome.metallic = 0.92
+    var rubber := StandardMaterial3D.new()
+    rubber.albedo_color = Color("#111214")
+    rubber.roughness = 0.94
+    var headlamp := StandardMaterial3D.new()
+    headlamp.albedo_color = Color("#eaf5ff")
+    headlamp.emission_enabled = true
+    headlamp.emission = Color("#c5e5ff")
+    headlamp.emission_energy_multiplier = 1.6
+    var taillamp := StandardMaterial3D.new()
+    taillamp.albedo_color = Color("#c20b18")
+    taillamp.emission_enabled = true
+    taillamp.emission = Color("#e10b20")
+    taillamp.emission_energy_multiplier = 1.4
+    var body := BoxMesh.new()
+    body.size = Vector3(1.94, 0.48, 3.82)
+    _car_piece(model, "Main_Painted_Body", body, paint, Vector3(0, 0.62, 0))
+    var hood := BoxMesh.new()
+    hood.size = Vector3(1.72, 0.16, 1.18)
+    _car_piece(model, "Sculpted_Bonnet", hood, paint, Vector3(0, 0.91, -1.22))
+    var bonnet_line := BoxMesh.new()
+    bonnet_line.size = Vector3(0.025, 0.012, 0.95)
+    var trim := StandardMaterial3D.new()
+    trim.albedo_color = Color("#8b111b")
+    _car_piece(model, "Bonnet_Center_Detail", bonnet_line, trim, Vector3(0, 1.0, -1.2))
+    for side in [-1.0, 1.0]:
+        var fender := BoxMesh.new()
+        fender.size = Vector3(0.18, 0.28, 1.22)
+        _car_piece(model, "Front_Wheel_Arch", fender, paint, Vector3(side * 0.91, 0.76, -1.18))
+        var rear_fender := BoxMesh.new()
+        rear_fender.size = Vector3(0.18, 0.28, 1.15)
+        _car_piece(model, "Rear_Wheel_Arch", rear_fender, paint, Vector3(side * 0.91, 0.76, 1.2))
+        var side_skirt := BoxMesh.new()
+        side_skirt.size = Vector3(0.13, 0.19, 2.55)
+        _car_piece(model, "Side_Skirt", side_skirt, dark, Vector3(side * 0.96, 0.43, 0))
+        var mirror := BoxMesh.new()
+        mirror.size = Vector3(0.22, 0.13, 0.28)
+        _car_piece(model, "Wing_Mirror", mirror, paint, Vector3(side * 0.86, 1.12, -0.68))
+        var side_glass := BoxMesh.new()
+        side_glass.size = Vector3(0.035, 0.39, 1.05)
+        _car_piece(model, "Side_Window", side_glass, glass, Vector3(side * 0.69, 1.2, 0.0))
+    var cabin := BoxMesh.new()
+    cabin.size = Vector3(1.43, 0.58, 1.68)
+    _car_piece(model, "Tinted_Glass_Cabin", cabin, glass, Vector3(0, 1.13, -0.02))
+    var roof := BoxMesh.new()
+    roof.size = Vector3(1.12, 0.13, 0.82)
+    _car_piece(model, "Roof_Panel", roof, paint, Vector3(0, 1.48, 0.02))
+    var rear_deck := BoxMesh.new()
+    rear_deck.size = Vector3(1.7, 0.16, 0.62)
+    _car_piece(model, "Rear_Deck", rear_deck, paint, Vector3(0, 0.91, 1.5))
+    var front_glass := BoxMesh.new()
+    front_glass.size = Vector3(1.3, 0.43, 0.045)
+    _car_piece(model, "Front_Windscreen", front_glass, glass, Vector3(0, 1.22, -0.91), Vector3(deg_to_rad(-22), 0, 0))
+    var rear_glass := BoxMesh.new()
+    rear_glass.size = Vector3(1.3, 0.38, 0.045)
+    _car_piece(model, "Rear_Windscreen", rear_glass, glass, Vector3(0, 1.2, 0.87), Vector3(deg_to_rad(22), 0, 0))
+    var front_bumper := BoxMesh.new()
+    front_bumper.size = Vector3(1.98, 0.19, 0.24)
+    _car_piece(model, "Front_Bumper", front_bumper, dark, Vector3(0, 0.43, -1.91))
+    var splitter := BoxMesh.new()
+    splitter.size = Vector3(2.04, 0.07, 0.38)
+    _car_piece(model, "Front_Aero_Splitter", splitter, dark, Vector3(0, 0.34, -1.98))
+    var grille := BoxMesh.new()
+    grille.size = Vector3(0.76, 0.15, 0.035)
+    _car_piece(model, "Front_Grille", grille, dark, Vector3(0, 0.62, -1.95))
+    var rear_bumper := BoxMesh.new()
+    rear_bumper.size = Vector3(1.96, 0.2, 0.2)
+    _car_piece(model, "Rear_Bumper", rear_bumper, dark, Vector3(0, 0.43, 1.91))
+    for side in [-1.0, 1.0]:
+        var lamp := BoxMesh.new()
+        lamp.size = Vector3(0.42, 0.13, 0.06)
+        _car_piece(model, "LED_Headlight", lamp, headlamp, Vector3(side * 0.64, 0.76, -1.94))
+        var rear_light := BoxMesh.new()
+        rear_light.size = Vector3(0.5, 0.13, 0.06)
+        _car_piece(model, "LED_Tail_Light", rear_light, taillamp, Vector3(side * 0.62, 0.75, 1.94))
+        var exhaust := CylinderMesh.new()
+        exhaust.top_radius = 0.075
+        exhaust.bottom_radius = 0.075
+        exhaust.height = 0.16
+        _car_piece(model, "Exhaust_Tip", exhaust, chrome, Vector3(side * 0.62, 0.39, 1.99), Vector3(PI * 0.5, 0, 0))
+    for z in [-1.28, 1.28]:
+        for side in [-1.0, 1.0]:
+            var tyre := CylinderMesh.new()
+            tyre.top_radius = 0.39
+            tyre.bottom_radius = 0.39
+            tyre.height = 0.29
+            _car_piece(model, "Wide_Performance_Tyre", tyre, rubber, Vector3(side * 0.99, 0.4, z), Vector3(0, 0, PI * 0.5))
+            var rim := CylinderMesh.new()
+            rim.top_radius = 0.265
+            rim.bottom_radius = 0.265
+            rim.height = 0.305
+            _car_piece(model, "Machined_Alloy_Rim", rim, chrome, Vector3(side * 1.015, 0.4, z), Vector3(0, 0, PI * 0.5))
+            var hub := CylinderMesh.new()
+            hub.top_radius = 0.085
+            hub.bottom_radius = 0.085
+            hub.height = 0.32
+            _car_piece(model, "Wheel_Hub", hub, dark, Vector3(side * 1.025, 0.4, z), Vector3(0, 0, PI * 0.5))
+            for spoke_index in range(5):
+                var spoke := BoxMesh.new()
+                spoke.size = Vector3(0.055, 0.22, 0.035)
+                var angle := float(spoke_index) * TAU / 5.0
+                _car_piece(model, "Alloy_Spoke", spoke, chrome, Vector3(side * 1.035, 0.4 + cos(angle) * 0.13, z + sin(angle) * 0.13), Vector3(angle, 0, 0))
+    var wing := BoxMesh.new()
+    wing.size = Vector3(1.48, 0.09, 0.2)
+    _car_piece(model, "Rear_Spoiler", wing, dark, Vector3(0, 1.15, 1.78))
+    var diffuser := BoxMesh.new()
+    diffuser.size = Vector3(1.55, 0.14, 0.26)
+    _car_piece(model, "Rear_Diffuser", diffuser, dark, Vector3(0, 0.34, 1.86))
+    var interior := BoxMesh.new()
+    interior.size = Vector3(1.18, 0.1, 0.72)
+    _car_piece(model, "Dashboard", interior, dark, Vector3(0, 0.98, -0.58))
+    for side in [-1.0, 1.0]:
+        var seat := BoxMesh.new()
+        seat.size = Vector3(0.42, 0.42, 0.42)
+        _car_piece(model, "Sport_Seat", seat, dark, Vector3(side * 0.34, 0.98, 0.28))
 
 func _car_piece(parent: Node3D, label: String, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> void:
     var p := MeshInstance3D.new()
