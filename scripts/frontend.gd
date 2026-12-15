@@ -1096,6 +1096,18 @@ func _add_precision_details(parent: Node3D) -> void:
                 drill.radius = 0.018
                 drill.height = 0.018
                 _car_piece(parent, "Rotor_Drill_Detail", drill, graphite, Vector3(side * 1.11, 0.4 + cos(angle) * 0.235, z + sin(angle) * 0.235))
+            # Ten forged-alloy spokes and five visible wheel fasteners per corner.
+            for spoke_index in range(10):
+                var spoke_angle := TAU * float(spoke_index) / 10.0
+                var spoke_mesh := BoxMesh.new()
+                spoke_mesh.size = Vector3(0.045, 0.245, 0.052)
+                _car_piece(parent, "Forged_Alloy_Spoke", spoke_mesh, chrome_detail, Vector3(side * 1.145, 0.4 + cos(spoke_angle) * 0.125, z + sin(spoke_angle) * 0.125), Vector3(spoke_angle, 0, 0))
+            for bolt_index in range(5):
+                var bolt_angle := TAU * float(bolt_index) / 5.0
+                var bolt_mesh := SphereMesh.new()
+                bolt_mesh.radius = 0.027
+                bolt_mesh.height = 0.027
+                _car_piece(parent, "Wheel_Lug_Nut", bolt_mesh, chrome_detail, Vector3(side * 1.17, 0.4 + cos(bolt_angle) * 0.072, z + sin(bolt_angle) * 0.072))
         # Door handles and side air outlets.
         var handle := BoxMesh.new()
         handle.size = Vector3(0.025, 0.045, 0.19)
@@ -1139,6 +1151,30 @@ func _add_precision_details(parent: Node3D) -> void:
         var rear_grille := BoxMesh.new()
         rear_grille.size = Vector3(0.025, 0.12, 0.02)
         _car_piece(parent, "Rear_Diffuser_Fin", rear_grille, chrome_detail, Vector3(x, 0.36, 1.995))
+
+    # Twin brushed-metal exhaust tips, rear undertray and aerodynamic strakes.
+    var exhaust_mat := StandardMaterial3D.new()
+    exhaust_mat.albedo_color = Color("#8e9aa4")
+    exhaust_mat.metallic = 0.96
+    exhaust_mat.roughness = 0.22
+    for side in [-1.0, 1.0]:
+        var exhaust := CylinderMesh.new()
+        exhaust.top_radius = 0.085
+        exhaust.bottom_radius = 0.085
+        exhaust.height = 0.22
+        _car_piece(parent, "Polished_Exhaust_Tip", exhaust, exhaust_mat, Vector3(side * 0.48, 0.43, 2.02), Vector3(PI * 0.5, 0, 0))
+        var inner_pipe := CylinderMesh.new()
+        inner_pipe.top_radius = 0.052
+        inner_pipe.bottom_radius = 0.052
+        inner_pipe.height = 0.018
+        _car_piece(parent, "Exhaust_Inner_Dark_Core", inner_pipe, graphite, Vector3(side * 0.48, 0.43, 2.135), Vector3(PI * 0.5, 0, 0))
+    var undertray := BoxMesh.new()
+    undertray.size = Vector3(1.55, 0.055, 2.7)
+    _car_piece(parent, "Flat_Aerodynamic_Undertray", undertray, graphite, Vector3(0, 0.32, 0.05))
+    for fin_index in range(7):
+        var strake := BoxMesh.new()
+        strake.size = Vector3(0.035, 0.10, 0.55)
+        _car_piece(parent, "Underfloor_Aero_Strake", strake, graphite, Vector3(-0.72 + fin_index * 0.24, 0.28, 0.92))
 
     # Cockpit: steering wheel, centre console, instrument cluster and seat bolsters.
     var steering_ring := TorusMesh.new()
