@@ -21,6 +21,19 @@ var home_panel: Control
 var garage_panel: Control
 var hud_layer: CanvasLayer
 var original_camera_process := true
+var race_time := 0.0
+var race_distance := 0.0
+var race_target_distance := 1200.0
+var race_countdown := 3.0
+var race_started := false
+var race_finished := false
+var race_start_position := Vector3.ZERO
+var race_forward := Vector3.FORWARD
+var race_opponents: Array[Dictionary] = []
+var race_info_label: Label
+var countdown_label: Label
+var results_panel: Control
+
 
 func _ready() -> void:
     world = preload("res://scenes/Main.tscn").instantiate()
@@ -73,6 +86,7 @@ func _build_ui() -> void:
     _make_home_panel()
     _make_garage_panel()
     _make_race_controls()
+    _make_results_panel()
 
 func _panel(parent: Control, name: String, color := Color(0.025, 0.045, 0.075, 0.96)) -> PanelContainer:
     var p := PanelContainer.new()
@@ -223,9 +237,18 @@ func _make_race_controls() -> void:
     race_controls = Control.new()
     race_controls.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     root_ui.add_child(race_controls)
-    speed_label = _label("0 km/h     GEAR 1", 24, Color.WHITE)
+    speed_label = _label("000 km/h     GEAR 1", 24, Color.WHITE)
     speed_label.position = Vector2(24, 18)
     race_controls.add_child(speed_label)
+    race_info_label = _label("POSITION 1/5  •  0 / 1200 m  •  00:00", 20, Color("#8fe0ff"))
+    race_info_label.position = Vector2(24, 48)
+    race_controls.add_child(race_info_label)
+    countdown_label = _label("", 64, Color.WHITE)
+    countdown_label.set_anchors_preset(Control.PRESET_CENTER)
+    countdown_label.position = Vector2(-80, -90)
+    countdown_label.custom_minimum_size = Vector2(160, 100)
+    countdown_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    race_controls.add_child(countdown_label)
     var steering := HBoxContainer.new()
     steering.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
     steering.offset_left = 24
@@ -277,6 +300,104 @@ func _add_hold_button(parent: Control, caption: String, action: String, size: Ve
         )
     parent.add_child(b)
 
+func _make_results_panel() -> void:
+    results_panel = Control.new()
+    results_panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root_ui.add_child(results_panel)
+    var shade := ColorRect.new()
+    shade.color = Color(0.005, 0.015, 0.03, 0.94)
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    results_panel.add_child(shade)
+    var panel := VBoxContainer.new()
+    panel.set_anchors_preset(Control.PRESET_CENTER)
+    panel.position = Vector2(-230, -150)
+    panel.custom_minimum_size = Vector2(460, 300)
+    panel.add_theme_constant_override("separation", 16)
+    results_panel.add_child(panel)
+    var heading := _label("RACE COMPLETE", 36, Color("#7edbff"))
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    panel.add_child(heading)
+    var result := _label("FINISH", 24)
+    result.name = "ResultText"
+    result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    panel.add_child(result)
+    var again := _button("RACE AGAIN", Vector2(460, 64))
+    again.pressed.connect(_begin_race)
+    panel.add_child(again)
+    var home := _button("HOME", Vector2(460, 58))
+    home.pressed.connect(show_home)
+    panel.add_child(home)
+    results_panel.visible = false
+
+func _begin_race() -> void:
+    results_panel.visible = false
+    race_controls.visible = true
+    screen = "race"
+    race_time = 0.0
+    race_distance = 0.0
+    race_countdown = 3.0
+    race_started = false
+    race_finished = false
+    race_opponents.clear()
+    if car is RigidBody3D:
+        var body := car as RigidBody3D
+        body.freeze = true
+        body.linear_velocity = Vector3.ZERO
+        body.angular_velocity = Vector3.ZERO
+        race_start_position = body.global_position
+        race_forward = -body.global_transform.basis.z.normalized()
+        _spawn_race_opponents()
+    countdown_label.text = "3"
+    _restore_camera()
+
+func _spawn_race_opponents() -> void:
+    for child in world.get_children():
+        if child.name.begins_with("RaceOpponent_"):
+            child.queue_free()
+    var colors := [Color("#1769aa"), Color("#e5e5e5"), Color("#d71920"), Color("#f0b323")]
+    for i in range(4):
+        var rival := Node3D.new()
+        rival.name = "RaceOpponent_%d" % i
+        world.add_child(rival)
+        var paint := StandardMaterial3D.new()
+        paint.albedo_color = colors[i]
+        paint.metallic = 0.55
+        var shell := MeshInstance3D.new()
+        var shell_mesh := BoxMesh.new()
+        shell_mesh.size = Vector3(1.75, 0.62, 3.8)
+        shell.mesh = shell_mesh
+        shell.material_override = paint
+        shell.position.y = 0.62
+        rival.add_child(shell)
+        var cabin := MeshInstance3D.new()
+        var cabin_mesh := BoxMesh.new()
+        cabin_mesh.size = Vector3(1.35, 0.48, 1.65)
+        cabin.mesh = cabin_mesh
+        cabin.material_override = paint
+        cabin.position = Vector3(0, 1.12, -0.15)
+        rival.add_child(cabin)
+        var initial := Vector3((float(i) - 1.5) * 3.0, 0.0, 8.0 + float(i / 2) * 5.0)
+        rival.global_transform = Transform3D(Basis.looking_at(race_forward, Vector3.UP), race_start_position + initial)
+        race_opponents.append({"node": rival, "speed": 39.0 + float(i) * 2.6, "distance": -8.0 - float(i / 2) * 5.0})
+
+func _race_position() -> int:
+    var place := 1
+    for rival in race_opponents:
+        if float(rival.distance) > race_distance:
+            place += 1
+    return place
+
+func _finish_race() -> void:
+    race_finished = true
+    race_started = false
+    if car is RigidBody3D:
+        (car as RigidBody3D).freeze = true
+    var result := results_panel.find_child("ResultText", true, false) as Label
+    if result != null:
+        result.text = "POSITION %d / 5\nTIME %02d:%05.2f\nDISTANCE 1,200 m" % [_race_position(), int(race_time / 60.0), fmod(race_time, 60.0)]
+    results_panel.visible = true
+    race_controls.visible = false
+
 func _show_notice(heading: String, message: String) -> void:
     var dialog := AcceptDialog.new()
     dialog.title = heading
@@ -290,6 +411,10 @@ func _show_notice(heading: String, message: String) -> void:
 func show_home() -> void:
     screen = "home"
     race_active = false
+    race_started = false
+    race_finished = false
+    if results_panel != null:
+        results_panel.visible = false
     if car is RigidBody3D:
         (car as RigidBody3D).freeze = true
     home_panel.visible = true
@@ -314,8 +439,9 @@ func show_race() -> void:
     home_panel.visible = false
     garage_panel.visible = false
     race_controls.visible = true
+    results_panel.visible = false
     _show_world_hud(false)
-    _restore_camera()
+    _begin_race()
 
 func _show_world_hud(show: bool) -> void:
     if hud_layer != null:
@@ -408,9 +534,31 @@ func _paint_car(node: Node, color: Color) -> void:
     for child in node.get_children():
         _paint_car(child, color)
 
-func _process(_delta: float) -> void:
-    if screen == "race" and car != null and speed_label != null:
-        var speed := 0.0
-        if "speed_kmh" in car:
-            speed = float(car.get("speed_kmh"))
-        speed_label.text = "%03d km/h     GEAR %d" % [int(speed), int(car.get("current_gear")) if "current_gear" in car else 1]
+func _process(delta: float) -> void:
+    if screen != "race" or race_finished or car == null:
+        return
+    if not race_started:
+        race_countdown -= delta
+        var count := ceili(race_countdown)
+        countdown_label.text = "GO!" if count <= 0 else str(count)
+        if race_countdown <= 0.0:
+            race_started = true
+            countdown_label.text = ""
+            if car is RigidBody3D:
+                (car as RigidBody3D).freeze = false
+        return
+    race_time += delta
+    var speed := float(car.get("speed_kmh")) if "speed_kmh" in car else 0.0
+    race_distance += maxf(0.0, speed / 3.6) * delta
+    for rival in race_opponents:
+        rival.distance = float(rival.distance) + float(rival.speed) * delta
+        var rival_node := rival.node as Node3D
+        if is_instance_valid(rival_node):
+            var lane := (race_opponents.find(rival) - 1.5) * 3.0
+            var behind := race_distance - float(rival.distance)
+            rival_node.global_position = race_start_position + race_forward * -behind + Vector3(lane, 0, 0)
+            rival_node.global_basis = Basis.looking_at(race_forward, Vector3.UP)
+    speed_label.text = "%03d km/h     GEAR %d" % [int(speed), int(car.get("current_gear")) if "current_gear" in car else 1]
+    race_info_label.text = "POSITION %d/5  •  %d / 1200 m  •  %02d:%05.2f" % [_race_position(), int(race_distance), int(race_time / 60.0), fmod(race_time, 60.0)]
+    if race_distance >= race_target_distance:
+        _finish_race()
