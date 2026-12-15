@@ -75,10 +75,10 @@ jobs:
                   found = True
           if not found:
               lines.insert(app + 1, main_line)
-          # Force landscape on phones so the race HUD uses the full display.
+          # Force landscape orientation on Android phones.
           display = lines.index("[display]")
           if not any(line.startswith("window/handheld/orientation=") for line in lines):
-              lines.insert(display + 1, "window/handheld/orientation=1")
+              lines.insert(display + 1, "window/handheld/orientation=0")
           p.write_text("\n".join(lines) + "\n")
           PY
           grep -nE 'run/main_scene|window/handheld/orientation' project/project.godot
