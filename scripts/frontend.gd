@@ -485,8 +485,9 @@ func _build_race_track() -> void:
     track_root.name = "ApexSim_RaceCircuit"
     world.add_child(track_root)
     var vertices := PackedVector3Array()
+    var normals := PackedVector3Array()
     var indices := PackedInt32Array()
-    var samples := 160
+    var samples := 240
     for i in range(samples + 1):
         var angle := -PI * 0.5 + float(i) / float(samples) * TAU
         var c := Vector3(track_radius_x * cos(angle), track_y, track_radius_z * sin(angle))
@@ -494,18 +495,23 @@ func _build_race_track() -> void:
         var side := Vector3(-tangent.z, 0.0, tangent.x) * track_width * 0.5
         vertices.append(track_center + c - side)
         vertices.append(track_center + c + side)
+        normals.append(Vector3.UP)
+        normals.append(Vector3.UP)
     for i in range(samples):
         var n := i * 2
         indices.append_array(PackedInt32Array([n, n + 1, n + 2, n + 1, n + 3, n + 2]))
     var arrays := []
     arrays.resize(Mesh.ARRAY_MAX)
     arrays[Mesh.ARRAY_VERTEX] = vertices
+    arrays[Mesh.ARRAY_NORMAL] = normals
     arrays[Mesh.ARRAY_INDEX] = indices
     var road_mesh := ArrayMesh.new()
     road_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
     var asphalt := StandardMaterial3D.new()
-    asphalt.albedo_color = Color("#252a30")
-    asphalt.roughness = 0.92
+    asphalt.albedo_color = Color("#30343a")
+    asphalt.metallic = 0.04
+    asphalt.roughness = 0.88
+    asphalt.cull_mode = BaseMaterial3D.CULL_DISABLED
     road_mesh.surface_set_material(0, asphalt)
     var road := StaticBody3D.new()
     road.name = "Circuit_Asphalt"
@@ -583,7 +589,7 @@ func _add_track_environment() -> void:
     grass_mesh.size = Vector2(260, 190)
     grass.mesh = grass_mesh
     var grass_mat := StandardMaterial3D.new()
-    grass_mat.albedo_color = Color("#315b38")
+    grass_mat.albedo_color = Color("#294331")
     grass_mat.roughness = 1.0
     grass.material_override = grass_mat
     grass.position = track_center + Vector3(0, track_y - 0.08, 0)
