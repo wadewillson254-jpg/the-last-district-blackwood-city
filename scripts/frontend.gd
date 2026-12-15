@@ -1056,6 +1056,87 @@ func _install_detailed_player_car() -> void:
 
     _add_precision_details(model)
     _add_player_cockpit_and_trim(model, dark, glass, chrome)
+    _add_player_exterior_finish(model, paint, dark, chrome)
+
+func _add_player_exterior_finish(parent: Node3D, paint: StandardMaterial3D, dark: StandardMaterial3D, chrome: StandardMaterial3D) -> void:
+    # Clear-coated metallic finish with subtle sculpted body highlights.
+    paint.clearcoat_enabled = true
+    paint.clearcoat = 0.72
+    paint.clearcoat_roughness = 0.18
+    var carbon := StandardMaterial3D.new()
+    carbon.albedo_color = Color("#171d24")
+    carbon.metallic = 0.62
+    carbon.roughness = 0.34
+    var edge_metal := StandardMaterial3D.new()
+    edge_metal.albedo_color = Color("#89949d")
+    edge_metal.metallic = 0.94
+    edge_metal.roughness = 0.26
+    var shadow := StandardMaterial3D.new()
+    shadow.albedo_color = Color("#080b0f")
+    shadow.roughness = 0.82
+
+    # Raised, machined wheel-arch edging follows the tyre circumference.
+    for side in [-1.0, 1.0]:
+        for z in [-1.28, 1.28]:
+            var arch_bead := TorusMesh.new()
+            arch_bead.inner_radius = 0.397
+            arch_bead.outer_radius = 0.423
+            arch_bead.rings = 8
+            arch_bead.ring_segments = 48
+            _car_piece(parent, "Sculpted_Wheel_Arch_Edge", arch_bead, carbon, Vector3(side * 1.005, 0.4, z), Vector3(0, deg_to_rad(90), 0))
+        # Sculpted side aero blade with tapered rounded ends.
+        var aero_blade := _make_rounded_loft([
+            Vector4(0.055, 0.43, 0.055, -0.62),
+            Vector4(0.075, 0.45, 0.075, -0.28),
+            Vector4(0.078, 0.46, 0.072, 0.30),
+            Vector4(0.05, 0.44, 0.045, 0.68)
+        ], 12)
+        _car_piece(parent, "Sculpted_Carbon_Side_Aero", aero_blade, carbon, Vector3(side * 0.99, 0, 0.0))
+        # Fine metallic sill highlight.
+        var sill_edge := BoxMesh.new()
+        sill_edge.size = Vector3(0.025, 0.018, 2.08)
+        _car_piece(parent, "Machined_Sill_Highlight", sill_edge, edge_metal, Vector3(side * 1.025, 0.365, 0.0))
+        # Rear quarter cooling outlet with recessed dark backing.
+        var outlet := BoxMesh.new()
+        outlet.size = Vector3(0.028, 0.16, 0.36)
+        _car_piece(parent, "Rear_Quarter_Outlet_Recess", outlet, shadow, Vector3(side * 0.965, 0.66, 1.03))
+        for slot in range(3):
+            var outlet_slot := BoxMesh.new()
+            outlet_slot.size = Vector3(0.018, 0.018, 0.27)
+            _car_piece(parent, "Rear_Quarter_Outlet_Slat", outlet_slot, edge_metal, Vector3(side * 0.985, 0.62 + float(slot) * 0.045, 1.03))
+
+    # Bonnet character lines are narrow and follow the long front profile.
+    for side in [-1.0, 1.0]:
+        var bonnet_crease := _make_rounded_loft([
+            Vector4(0.012, 0.012, 0.012, -1.78),
+            Vector4(0.018, 0.018, 0.018, -1.48),
+            Vector4(0.016, 0.016, 0.016, -1.08),
+            Vector4(0.008, 0.008, 0.008, -0.78)
+        ], 8)
+        _car_piece(parent, "Bonnet_Sculpted_Crease", bonnet_crease, chrome, Vector3(side * 0.48, 0.925, 0.0))
+    # Carbon front-corner canards and rear diffuser surround.
+    for side in [-1.0, 1.0]:
+        var canard := _make_rounded_loft([
+            Vector4(0.035, 0.035, 0.035, -0.20),
+            Vector4(0.075, 0.045, 0.04, 0.02),
+            Vector4(0.035, 0.025, 0.025, 0.20)
+        ], 10)
+        _car_piece(parent, "Front_Corner_Carbon_Canard", canard, carbon, Vector3(side * 0.78, 0.39, -1.91))
+    var rear_surround := BoxMesh.new()
+    rear_surround.size = Vector3(1.72, 0.035, 0.045)
+    _car_piece(parent, "Rear_Diffuser_Machined_Edge", rear_surround, edge_metal, Vector3(0, 0.285, 1.91))
+    # Small flush fuel door and hood washer details.
+    var fuel_door := CylinderMesh.new()
+    fuel_door.top_radius = 0.075
+    fuel_door.bottom_radius = 0.075
+    fuel_door.height = 0.012
+    _car_piece(parent, "Flush_Fuel_Filler_Cap", fuel_door, edge_metal, Vector3(0.84, 0.72, 0.94), Vector3(0, 0, deg_to_rad(90)))
+    for side in [-1.0, 1.0]:
+        var washer := SphereMesh.new()
+        washer.radius = 0.018
+        washer.height = 0.012
+        _car_piece(parent, "Bonnet_Washer", washer, edge_metal, Vector3(side * 0.48, 0.94, -1.57))
+
 
 func _add_player_cockpit_and_trim(parent: Node3D, dark: StandardMaterial3D, glass: StandardMaterial3D, chrome: StandardMaterial3D) -> void:
     var rubber := StandardMaterial3D.new()
