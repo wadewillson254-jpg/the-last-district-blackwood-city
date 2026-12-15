@@ -669,7 +669,48 @@ func _add_track_environment() -> void:
         lamp.material_override = lamp_mat
         lamp.position = pos + Vector3(0, 10.8, 0)
         track_root.add_child(lamp)
+        # Twin downward-facing stadium floodlights; no real-time shadows on mobile.
+        for lamp_side in [-1.0, 1.0]:
+            var spot := SpotLight3D.new()
+            spot.name = "Circuit_Floodlight_Beam"
+            spot.light_color = Color("#d9eaff")
+            spot.light_energy = 2.4
+            spot.spot_range = 42.0
+            spot.spot_angle = 52.0
+            spot.shadow_enabled = false
+            spot.position = pos + Vector3(lamp_side * 0.62, 10.25, 0)
+            spot.rotation_degrees = Vector3(-90, 0, 0)
+            track_root.add_child(spot)
+        var crossbar_mesh := BoxMesh.new()
+        crossbar_mesh.size = Vector3(3.4, 0.16, 0.22)
+        var crossbar := MeshInstance3D.new()
+        crossbar.mesh = crossbar_mesh
+        crossbar.material_override = mast_mat
+        crossbar.position = pos + Vector3(0, 10.45, 0)
+        track_root.add_child(crossbar)
 
+
+    # Raised red/white kerbs on both edges, broken into individually shaded blocks.
+    var kerb_red := StandardMaterial3D.new()
+    kerb_red.albedo_color = Color("#c62832")
+    kerb_red.roughness = 0.82
+    var kerb_white := StandardMaterial3D.new()
+    kerb_white.albedo_color = Color("#e7e9e8")
+    kerb_white.roughness = 0.82
+    for edge in [-1.0, 1.0]:
+        for segment in range(120):
+            var angle := -PI * 0.5 + float(segment) / 120.0 * TAU
+            var point := track_center + Vector3(track_radius_x * cos(angle), track_y + 0.10, track_radius_z * sin(angle))
+            var tangent := Vector3(-track_radius_x * sin(angle), 0, track_radius_z * cos(angle)).normalized()
+            var outward := Vector3(-tangent.z, 0, tangent.x) * edge
+            var kerb_mesh := BoxMesh.new()
+            kerb_mesh.size = Vector3(0.92, 0.16, 1.65)
+            var kerb := MeshInstance3D.new()
+            kerb.mesh = kerb_mesh
+            kerb.material_override = kerb_red if segment % 2 == 0 else kerb_white
+            kerb.position = point + outward * (track_width * 0.5 - 0.38) + Vector3(0, 0.04, 0)
+            kerb.rotation.y = atan2(tangent.x, tangent.z)
+            track_root.add_child(kerb)
 
     # Pit complex: layered paddock building, garage bays, glazing and roof canopy.
     var concrete := StandardMaterial3D.new()
