@@ -566,20 +566,7 @@ func _spawn_race_opponents() -> void:
         var paint := StandardMaterial3D.new()
         paint.albedo_color = colors[i]
         paint.metallic = 0.55
-        var shell := MeshInstance3D.new()
-        var shell_mesh := BoxMesh.new()
-        shell_mesh.size = Vector3(1.85, 0.62, 3.9)
-        shell.mesh = shell_mesh
-        shell.material_override = paint
-        shell.position.y = 0.62
-        rival.add_child(shell)
-        var cabin := MeshInstance3D.new()
-        var cabin_mesh := BoxMesh.new()
-        cabin_mesh.size = Vector3(1.35, 0.48, 1.65)
-        cabin.mesh = cabin_mesh
-        cabin.material_override = paint
-        cabin.position = Vector3(0, 1.12, -0.15)
-        rival.add_child(cabin)
+        _build_detailed_rival_car(rival, paint, i)
         var d := 10.0 + float(i) * 8.0
         var angle := -PI * 0.5 + (d / track_length) * TAU
         var tangent := Vector3(-track_radius_x * sin(angle), 0, track_radius_z * cos(angle)).normalized()
@@ -597,6 +584,100 @@ func _spawn_race_opponents() -> void:
             "decision_timer": 0.5 + float(i) * 0.35,
             "braking": false
         })
+
+
+func _car_piece(parent: Node3D, label: String, mesh: Mesh, mat: Material, pos: Vector3, rot := Vector3.ZERO) -> void:
+    var p := MeshInstance3D.new()
+    p.name = label
+    p.mesh = mesh
+    p.material_override = mat
+    p.position = pos
+    p.rotation = rot
+    parent.add_child(p)
+
+func _build_detailed_rival_car(rival: Node3D, paint: StandardMaterial3D, style: int) -> void:
+    var dark := StandardMaterial3D.new()
+    dark.albedo_color = Color("#101820")
+    dark.metallic = 0.35
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color("#172d3b")
+    glass.metallic = 0.5
+    glass.roughness = 0.12
+    var chrome := StandardMaterial3D.new()
+    chrome.albedo_color = Color("#b8c2ca")
+    chrome.metallic = 0.9
+    var head := StandardMaterial3D.new()
+    head.albedo_color = Color("#eaf4ff")
+    head.emission_enabled = true
+    head.emission = Color("#cce6ff")
+    head.emission_energy_multiplier = 1.2
+    var tail := StandardMaterial3D.new()
+    tail.albedo_color = Color("#c51f2b")
+    tail.emission_enabled = true
+    tail.emission = Color("#9b0710")
+    tail.emission_energy_multiplier = 0.8
+
+    var body := BoxMesh.new()
+    body.size = Vector3(1.92, 0.48, 3.85)
+    _car_piece(rival, "Sculpted_Body", body, paint, Vector3(0, 0.63, 0))
+    var hood := BoxMesh.new()
+    hood.size = Vector3(1.72, 0.18, 1.12)
+    _car_piece(rival, "Long_Hood", hood, paint, Vector3(0, 0.91, -1.22))
+    var deck := BoxMesh.new()
+    deck.size = Vector3(1.72, 0.2, 0.72)
+    _car_piece(rival, "Rear_Deck", deck, paint, Vector3(0, 0.91, 1.48))
+    var cabin := BoxMesh.new()
+    cabin.size = Vector3(1.42, 0.62, 1.72)
+    _car_piece(rival, "Dark_Glass_Cabin", cabin, glass, Vector3(0, 1.15, -0.02))
+    var roof := BoxMesh.new()
+    roof.size = Vector3(1.12, 0.12, 0.9)
+    _car_piece(rival, "Roof", roof, paint, Vector3(0, 1.49, 0))
+    var splitter := BoxMesh.new()
+    splitter.size = Vector3(1.98, 0.1, 0.34)
+    _car_piece(rival, "Front_Splitter", splitter, dark, Vector3(0, 0.39, -1.91))
+    var grille := BoxMesh.new()
+    grille.size = Vector3(0.82, 0.16, 0.05)
+    _car_piece(rival, "Front_Grille", grille, dark, Vector3(0, 0.61, -1.95))
+    var diffuser := BoxMesh.new()
+    diffuser.size = Vector3(1.75, 0.16, 0.3)
+    _car_piece(rival, "Rear_Diffuser", diffuser, dark, Vector3(0, 0.38, 1.91))
+    for side in [-1.0, 1.0]:
+        var lamp := BoxMesh.new()
+        lamp.size = Vector3(0.42, 0.13, 0.07)
+        _car_piece(rival, "LED_Headlamp", lamp, head, Vector3(side * 0.62, 0.76, -1.94))
+        var rear := BoxMesh.new()
+        rear.size = Vector3(0.48, 0.13, 0.07)
+        _car_piece(rival, "LED_Tail_Lamp", rear, tail, Vector3(side * 0.61, 0.76, 1.94))
+        var skirt := BoxMesh.new()
+        skirt.size = Vector3(0.12, 0.2, 2.7)
+        _car_piece(rival, "Side_Skirt", skirt, dark, Vector3(side * 0.94, 0.42, 0))
+        var mirror := BoxMesh.new()
+        mirror.size = Vector3(0.2, 0.13, 0.25)
+        _car_piece(rival, "Wing_Mirror", mirror, paint, Vector3(side * 0.79, 1.12, -0.69))
+        for z in [-1.28, 1.28]:
+            var tyre := CylinderMesh.new()
+            tyre.top_radius = 0.39
+            tyre.bottom_radius = 0.39
+            tyre.height = 0.28
+            _car_piece(rival, "Performance_Tyre", tyre, dark, Vector3(side * 0.96, 0.4, z), Vector3(0, 0, PI * 0.5))
+            var rim := CylinderMesh.new()
+            rim.top_radius = 0.235
+            rim.bottom_radius = 0.235
+            rim.height = 0.3
+            _car_piece(rival, "Alloy_Rim", rim, chrome, Vector3(side * 1.0, 0.4, z), Vector3(0, 0, PI * 0.5))
+            var hub := CylinderMesh.new()
+            hub.top_radius = 0.075
+            hub.bottom_radius = 0.075
+            hub.height = 0.315
+            _car_piece(rival, "Wheel_Hub", hub, dark, Vector3(side * 1.01, 0.4, z), Vector3(0, 0, PI * 0.5))
+    var spoiler := BoxMesh.new()
+    spoiler.size = Vector3(1.45, 0.08, 0.18)
+    _car_piece(rival, "Rear_Spoiler", spoiler, dark, Vector3(0, 1.25, 1.83))
+    var stripe := BoxMesh.new()
+    stripe.size = Vector3(0.13, 0.025, 1.45)
+    var stripe_mat := StandardMaterial3D.new()
+    stripe_mat.albedo_color = [Color("#f4f4f4"), Color("#111111"), Color("#f0b323"), Color("#36b7d9")][style % 4]
+    _car_piece(rival, "Roof_Stripe", stripe, stripe_mat, Vector3(0, 1.56, 0))
 
 func _race_position() -> int:
     var place := 1
