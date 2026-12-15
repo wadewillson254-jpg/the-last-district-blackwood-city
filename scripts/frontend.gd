@@ -382,11 +382,11 @@ func _build_race_track() -> void:
         var c := Vector3(track_radius_x * cos(angle), track_y, track_radius_z * sin(angle))
         var tangent := Vector3(-track_radius_x * sin(angle), 0.0, track_radius_z * cos(angle)).normalized()
         var side := Vector3(-tangent.z, 0.0, tangent.x) * track_width * 0.5
-        vertices.append(c - side)
-        vertices.append(c + side)
+        vertices.append(track_center + c - side)
+        vertices.append(track_center + c + side)
     for i in range(samples):
         var n := i * 2
-        indices.append_array(PackedInt32Array([n, n + 2, n + 1, n + 1, n + 2, n + 3]))
+        indices.append_array(PackedInt32Array([n, n + 1, n + 2, n + 1, n + 3, n + 2]))
     var arrays := []
     arrays.resize(Mesh.ARRAY_MAX)
     arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -457,7 +457,7 @@ func _add_track_markings(samples: int) -> void:
         track_root.add_child(dash)
     var line := MeshInstance3D.new()
     var line_mesh := BoxMesh.new()
-    line_mesh.size = Vector3(track_width - 0.5, 0.035, 1.0)
+    line_mesh.size = Vector3(1.0, 0.035, track_width - 0.5)
     line.mesh = line_mesh
     var white := StandardMaterial3D.new()
     white.albedo_color = Color.WHITE
