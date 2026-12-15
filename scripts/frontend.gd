@@ -1179,7 +1179,7 @@ func _add_precision_details(parent: Node3D) -> void:
                 var tread_angle := TAU * float(tread_index) / 24.0
                 var tread := BoxMesh.new()
                 tread.size = Vector3(0.285, 0.072, 0.043)
-                _car_piece(parent, "Directional_Tyre_Tread_Block", tread, rubber_detail, Vector3(side * 0.99, 0.4 + cos(tread_angle) * 0.386, z + sin(tread_angle) * 0.386), Vector3(tread_angle, 0, 0))
+                _car_piece(parent, "Directional_Tyre_Tread_Block", tread, rubber_detail, Vector3(side * 0.99, 0.4 + cos(tread_angle) * 0.386, z + sin(tread_angle) * 0.386), Vector3(tread_angle + PI * 0.5, 0, 0))
             var sidewall_ring := TorusMesh.new()
             sidewall_ring.inner_radius = 0.305
             sidewall_ring.outer_radius = 0.322
