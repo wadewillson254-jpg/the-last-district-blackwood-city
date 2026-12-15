@@ -7,6 +7,7 @@ var camera: Camera3D
 var ui: CanvasLayer
 var root_ui: Control
 var screen := "home"
+var race_active := false
 var selected_part := "FULL CAR"
 var paint_index := 0
 var upgrade := {"power": 8200.0, "grip": 1.45, "brakes": 12500.0, "boost": 0.0}
