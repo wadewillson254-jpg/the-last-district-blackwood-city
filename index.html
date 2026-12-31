@@ -17,10 +17,31 @@ for(let i=-120;i<=120;i+=18){box(scene,i,.02,0,.18,.04,250,mat(0xd0b76d));box(sc
 const buildings=[];for(let x=-108;x<=108;x+=18)for(let z=-108;z<=108;z+=18){if(Math.abs(x)<12&&Math.abs(z)<12)continue;const w=10+Math.random()*3,d=10+Math.random()*3,h=12+Math.random()*42;const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const palette=[0x566c7c,0x7a7770,0x8c9294,0x485c68,0x9a806b];box(g,0,h/2,0,w,h,d,mat(palette[Math.floor(Math.random()*palette.length)],.7));for(let y=3;y<h-2;y+=3.4){for(let xx=-w/2+1;xx<w/2-0.4;xx+=2.1){const win=box(g,xx,y,d/2+.03,1.15,1.5,.08,glass);win.castShadow=false}for(let zz=-d/2+1;zz<d/2-.4;zz+=2.1){const win=box(g,w/2+.03,y,zz,.08,1.5,1.15,glass);win.castShadow=false}}box(g,0,h+.25,0,w+.25,.5,d+.25,dark);buildings.push({x,z,w,d,h,g});}
 const hero=new THREE.Group();scene.add(hero);hero.position.set(0,0,5);
 const rig=new THREE.Group();hero.add(rig);
-const torso=box(rig,0,1.55,0,.62,.85,.34,shirt);const head=new THREE.Group();head.position.set(0,2.16,0);rig.add(head);box(head,0,.18,0,.43,.52,.4,skin);box(head,0,.49,0,.46,.12,.42,mat(0x352b28));
-const limb=(x,y,z,len,material)=>{const p=new THREE.Group();p.position.set(x,y,z);const mesh=box(p,0,-len/2,0,.2,len,.22,material);rig.add(p);return p};
-const armL=limb(-.42,1.86,0,.67,shirt),armR=limb(.42,1.86,0,.67,shirt),legL=limb(-.19,1.08,0,.8,pants),legR=limb(.19,1.08,0,.8,pants);
-function shoe(x){box(rig,x,.13,-.04,.25,.2,.43,dark)}shoe(-.19);shoe(.19);
+// Procedural humanoid bone rig. Mesh parts are parented to joints so the
+// hierarchy drives the prototype now and provides named joints for later retargeting.
+const bones=[];
+function makeBone(name,parent,x,y,z){const b=new THREE.Bone();b.name=name;b.position.set(x,y,z);b.userData.joint=name;parent.add(b);bones.push(b);return b}
+const hips=makeBone('Hips',rig,0,0,0);
+const spine=makeBone('Spine',hips,0,1.12,0);
+const chest=makeBone('Chest',spine,0,.43,0);
+const neck=makeBone('Neck',chest,0,.43,0);
+const head=makeBone('Head',neck,0,.18,0);
+box(chest,0,-.22,0,.62,.85,.34,shirt);
+box(head,0,.18,0,.43,.52,.4,skin);box(head,0,.49,0,.46,.12,.42,mat(0x352b28));
+function segment(parent,name,len,material,w=.2,d=.22){const pivot=makeBone(name,parent,0,0,0);box(pivot,0,-len/2,0,w,len,d,material);return pivot}
+const shoulderL=makeBone('LeftShoulder',chest,-.42,.24,0),shoulderR=makeBone('RightShoulder',chest,.42,.24,0);
+const armL=segment(shoulderL,'LeftUpperArm',.38,shirt),armR=segment(shoulderR,'RightUpperArm',.38,shirt);
+const elbowL=makeBone('LeftElbow',armL,0,-.38,0),elbowR=makeBone('RightElbow',armR,0,-.38,0);
+segment(elbowL,'LeftForearm',.34,shirt,.18,.2);segment(elbowR,'RightForearm',.34,shirt,.18,.2);
+const hipL=makeBone('LeftHip',hips,-.19,1.08,0),hipR=makeBone('RightHip',hips,.19,1.08,0);
+const legL=segment(hipL,'LeftThigh',.43,pants,.23,.25),legR=segment(hipR,'RightThigh',.43,pants,.23,.25);
+const kneeL=makeBone('LeftKnee',legL,0,-.43,0),kneeR=makeBone('RightKnee',legR,0,-.43,0);
+segment(kneeL,'LeftShin',.37,pants,.2,.22);segment(kneeR,'RightShin',.37,pants,.2,.22);
+function shoe(parent){box(parent,0,-.43,-.04,.25,.2,.43,dark)}shoe(kneeL);shoe(kneeR);
+const skeleton=new THREE.Skeleton(bones);
+hero.userData.skeleton=skeleton;
+hero.userData.bones=Object.fromEntries(bones.map(b=>[b.name,b]));
+
 const webLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,1,0)]),webMat);scene.add(webLine);webLine.visible=false;
 const clock=new THREE.Clock(),keys={},vel=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);let grounded=true,climbing=false,swinging=false,anchor=null,attackT=0,dodgeT=0,walkT=0,yaw=0,pitch=.22,camDist=7,camDrag=null;
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')e.preventDefault()});addEventListener('keyup',e=>keys[e.code]=false);
