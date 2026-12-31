@@ -4,6 +4,7 @@
 </style></head><body><div id="hud"><div class="brand">ROOFTOP COURIER <small>BLACKWOOD CITY // 3D PROTOTYPE</small></div><div class="stats" id="stats">CITY DISTRICT 01<br>MODE: FREE ROAM</div><div class="hint" id="hint">WASD move · SPACE jump · E web zip · hold SHIFT swing · C climb · J attack · drag to orbit</div><div class="crosshair"></div><div class="controls"><div class="cluster"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button><button data-key="Space" class="wide">JUMP</button></div><div class="cluster right"><button data-key="ShiftLeft">SWING</button><button data-key="KeyE">ZIP</button><button data-key="KeyC">CLIMB</button><button data-key="KeyJ">ATTACK</button><button data-key="KeyQ">DODGE</button><button data-key="KeyR">RESET</button></div></div><div class="label">Touch buttons or keyboard · drag screen to rotate camera</div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9ab4c9);scene.fog=new THREE.Fog(0x9ab4c9,75,260);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;document.body.appendChild(renderer.domElement);
@@ -41,6 +42,15 @@ function shoe(parent){box(parent,0,-.43,-.04,.25,.2,.43,dark)}shoe(kneeL);shoe(k
 const skeleton=new THREE.Skeleton(bones);
 hero.userData.skeleton=skeleton;
 hero.userData.bones=Object.fromEntries(bones.map(b=>[b.name,b]));
+// Load the generated original hero model. Keep the procedural rig as a safe fallback.
+let heroModel=null,heroModelReady=false;
+new GLTFLoader().load('https://cdn.creativeclaw.co/u/c9f12a0b/3d-models/043cc5db-cd49-4674-9dcd-e66f749828a1.glb',gltf=>{
+  heroModel=new THREE.Group();heroModel.add(gltf.scene);
+  const bounds=new THREE.Box3().setFromObject(gltf.scene),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+  const scale=1.85/Math.max(size.y,.001);gltf.scene.scale.setScalar(scale);
+  gltf.scene.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+  hero.add(heroModel);rig.visible=false;heroModelReady=true;
+},undefined,error=>console.warn('Hero model could not load; using procedural rig.',error));
 
 const webLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,1,0)]),webMat);scene.add(webLine);webLine.visible=false;
 const clock=new THREE.Clock(),keys={},vel=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);let grounded=true,climbing=false,swinging=false,anchor=null,attackT=0,dodgeT=0,walkT=0,yaw=0,pitch=.22,camDist=7,camDrag=null;
@@ -66,8 +76,9 @@ if(hero.position.y>0&&grounded===false&&hero.position.y<.12)hero.position.y=0;
 if(move.lengthSq()&&!swinging){hero.rotation.y=Math.atan2(move.x,move.z);walkT+=dt*(speed*.9)}else walkT+=dt*2;
 const run=move.lengthSq()>0.02&&!climbing;const stride=run?Math.sin(walkT*8)*.65:Math.sin(walkT*2)*.04;legL.rotation.x=stride;legR.rotation.x=-stride;armL.rotation.x=-stride*.8;armR.rotation.x=stride*.8;
 if(swinging){armR.rotation.x=-2.6;armL.rotation.x=-2.2;armR.rotation.z=-.3;armL.rotation.z=.3}else if(climbing){armL.rotation.x=-2.4;armR.rotation.x=-2.4;legL.rotation.x=.5;legR.rotation.x=-.5}else{armL.rotation.z=0;armR.rotation.z=0}
-if(attackT>0){attackT-=dt;armR.rotation.x=-2.7;armR.rotation.z=-.6;torso.rotation.y=Math.sin(attackT*14)*.35} else torso.rotation.y=THREE.MathUtils.damp(torso.rotation.y,0,9,dt);
-if(dodgeT>0){dodgeT-=dt;rig.rotation.z=Math.sin(dodgeT*8)*.5}else rig.rotation.z=THREE.MathUtils.damp(rig.rotation.z,0,8,dt);
+if(attackT>0){attackT-=dt;armR.rotation.x=-2.7;armR.rotation.z=-.6;chest.rotation.y=Math.sin(attackT*14)*.35} else chest.rotation.y=THREE.MathUtils.damp(chest.rotation.y,0,9,dt);
+if(dodgeT>0){dodgeT-=dt;rig.rotation.z=Math.sin(dodgeT*8)*.5;if(heroModel)heroModel.rotation.z=Math.sin(dodgeT*8)*.28}else{rig.rotation.z=THREE.MathUtils.damp(rig.rotation.z,0,8,dt);if(heroModel)heroModel.rotation.z=THREE.MathUtils.damp(heroModel.rotation.z,0,8,dt)}
+if(heroModel){heroModel.position.y=(grounded?Math.abs(Math.sin(walkT*8))*.035:0);if(swinging)heroModel.rotation.x=-.22;else if(climbing)heroModel.rotation.x=.12;else heroModel.rotation.x=THREE.MathUtils.damp(heroModel.rotation.x,0,7,dt);}
 const target=hero.position.clone().add(new THREE.Vector3(0,1.35,0));const offset=new THREE.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(camDist);camera.position.lerp(target.clone().add(offset),1-Math.exp(-8*dt));camera.lookAt(target);
 document.getElementById('stats').innerHTML='CITY DISTRICT 01<br>'+ (swinging?'WEB SWING':climbing?'WALL CLIMB':grounded?'ROOFTOP RUN':'AIRBORNE')+' · '+Math.round(hero.position.y)+'m';
 document.getElementById('hint').textContent=swinging?'Release SHIFT to let go · steer with WASD':climbing?'Hold C + W/S to climb up or down':'WASD move · SPACE jump · E web zip · hold SHIFT swing · C climb · J attack · drag to orbit';
